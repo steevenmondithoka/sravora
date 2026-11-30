@@ -5,8 +5,42 @@ const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
   : null;
 
+const BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
+
 const EMAIL_FROM =
   process.env.EMAIL_FROM || "SRAVORA Technologies <onboarding@resend.dev>";
+
+function parseSender(raw, fallbackName = "SRAVORA Technologies") {
+  const value = String(raw || "").trim();
+  const match = value.match(/^(?:"?([^"<]+)"?\s*)?<([^>]+)>$/);
+  if (match) {
+    return {
+      name: (match[1] || fallbackName).trim(),
+      email: match[2].trim(),
+    };
+  }
+  return {
+    name: fallbackName,
+    email: value,
+  };
+}
+
+function getBrevoSender() {
+  const explicitEmail = (process.env.BREVO_SENDER_EMAIL || "").trim();
+  const explicitName = (process.env.BREVO_SENDER_NAME || "").trim();
+  const parsedFrom = parseSender(process.env.EMAIL_FROM || "");
+
+  const email =
+    explicitEmail ||
+    (parsedFrom.email && !parsedFrom.email.endsWith("@resend.dev")
+      ? parsedFrom.email
+      : "");
+
+  return {
+    name: explicitName || parsedFrom.name || "SRAVORA Technologies",
+    email,
+  };
+}
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -56,16 +90,87 @@ function wrapTemplate(title, bodyHtml) {
 }
 
 // ==========================================
-// CENTRAL EMAIL SENDER - RESEND API
+// CENTRAL EMAIL SENDER - BREVO (PRIMARY) / RESEND (FALLBACK)
 // ==========================================
 
+async function sendViaBrevo({ to, subject, html, text = "", replyTo }) {
+  const apiKey = (process.env.BREVO_API_KEY || "").trim();
+  const sender = getBrevoSender();
+
+  if (!sender.email) {
+    console.error(
+      "[Email] BREVO_SENDER_EMAIL (or EMAIL_FROM with a verified sender) is not configured",
+    );
+    return {
+      sent: false,
+      reason: "Brevo sender email is not configured",
+    };
+  }
+
+  const recipients = (Array.isArray(to) ? to : [to])
+    .map((addr) => String(addr || "").trim())
+    .filter(Boolean)
+    .map((email) => ({ email }));
+
+  if (recipients.length === 0) {
+    return { sent: false, reason: "No recipient email provided" };
+  }
+
+  const payload = {
+    sender,
+    to: recipients,
+    subject,
+    htmlContent: html,
+    ...(text ? { textContent: text } : {}),
+    ...(replyTo ? { replyTo: { email: String(replyTo).trim() } } : {}),
+  };
+
+  try {
+    const res = await fetch(BREVO_API_URL, {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+        "api-key": apiKey,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const json = await res.json().catch(() => null);
+
+    if (!res.ok) {
+      const reason = json?.message || `HTTP ${res.status}`;
+      console.error(`[Email] Brevo failed for "${subject}" to ${to}:`, reason);
+      return { sent: false, reason };
+    }
+
+    console.log(`[Email] Brevo sent successfully: "${subject}" to ${to}`);
+    return {
+      sent: true,
+      messageId: json?.messageId,
+    };
+  } catch (err) {
+    console.error(
+      `[Email] Brevo error for "${subject}" to ${to}:`,
+      err.message,
+    );
+    return { sent: false, reason: err.message };
+  }
+}
+
 export async function sendEmail({ to, subject, html, text = "", replyTo }) {
+  if ((process.env.BREVO_API_KEY || "").trim()) {
+    return sendViaBrevo({ to, subject, html, text, replyTo });
+  }
+
   if (!resend) {
-    console.error("[Email] RESEND_API_KEY is not configured");
+    console.error(
+      "[Email] Neither BREVO_API_KEY nor RESEND_API_KEY is configured",
+    );
 
     return {
       sent: false,
-      reason: "Resend API key is not configured",
+      reason: "Email provider API key is not configured",
     };
   }
 
