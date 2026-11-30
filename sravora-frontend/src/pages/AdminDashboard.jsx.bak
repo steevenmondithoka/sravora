@@ -1,0 +1,2697 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  LayoutDashboard,
+  FileText,
+  Briefcase,
+  GraduationCap,
+  Layers,
+  Users,
+  CheckSquare,
+  Award,
+  Mail,
+  Loader2,
+  AlertCircle,
+  Download,
+  Eye,
+  ExternalLink,
+  CheckCircle2,
+  X,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import useSeo from "../hooks/useSeo.js";
+import { useAuth } from "../context/AuthContext.jsx";
+import PortalShell from "../components/layout/PortalShell.jsx";
+import { apiRequest, apiFetchBlob } from "../services/apiClient.js";
+
+const inputCls =
+  "mt-1 w-full rounded-xl border border-white/15 bg-[#05070C] px-3 py-2 text-sm text-white outline-none focus:border-electric";
+
+export default function AdminDashboard() {
+  useSeo("Admin Dashboard", "SRAVORA Technologies Operations Portal.");
+  const { user } = useAuth();
+  const perms = useMemo(() => user?.permissions || [], [user]);
+  const hasPerm = useCallback(
+    (p) => user?.role === "super_admin" || perms.includes(p),
+    [user, perms],
+  );
+
+  const tabs = useMemo(() => {
+    const list = [{ id: "overview", label: "Overview", icon: LayoutDashboard }];
+    if (hasPerm("manage_applications")) {
+      list.push({
+        id: "applications",
+        label: "Internship Applications",
+        icon: FileText,
+      });
+      list.push({
+        id: "careers",
+        label: "Careers & Openings",
+        icon: Briefcase,
+      });
+    }
+    if (hasPerm("manage_students")) {
+      list.push({ id: "students", label: "Students", icon: GraduationCap });
+    }
+    if (hasPerm("manage_internships")) {
+      list.push({ id: "internships", label: "Internships", icon: Layers });
+    }
+    if (hasPerm("manage_employees")) {
+      list.push({ id: "employees", label: "Employees", icon: Users });
+    }
+    if (hasPerm("manage_tasks")) {
+      list.push({ id: "tasks", label: "Tasks", icon: CheckSquare });
+    }
+    if (hasPerm("manage_certificates")) {
+      list.push({ id: "certificates", label: "Certificates", icon: Award });
+    }
+    if (hasPerm("manage_enquiries")) {
+      list.push({ id: "enquiries", label: "Enquiries", icon: Mail });
+    }
+    return list;
+  }, [hasPerm]);
+
+  const [activeTab, setActiveTab] = useState("overview");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState("");
+
+  const [overview, setOverview] = useState(null);
+  const [applications, setApplications] = useState([]);
+  const [appFilter, setAppFilter] = useState("");
+  const [careerOpenings, setCareerOpenings] = useState([]);
+  const [careerApps, setCareerApps] = useState([]);
+  const [careerFilter, setCareerFilter] = useState("");
+  const [students, setStudents] = useState([]);
+  const [studentSearch, setStudentSearch] = useState("");
+  const [groupStudentsByCohort, setGroupStudentsByCohort] = useState(true);
+  const [internships, setInternships] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [certificates, setCertificates] = useState([]);
+  const [enquiries, setEnquiries] = useState([]);
+
+  // Internship Application View Modal (Resume + Payment Screenshot)
+  const [viewApp, setViewApp] = useState(null);
+  const [resumePreviewUrl, setResumePreviewUrl] = useState("");
+  const [resumePreviewLoading, setResumePreviewLoading] = useState(false);
+  const [resumePreviewIsPdf, setResumePreviewIsPdf] = useState(false);
+  const [paymentPreviewUrl, setPaymentPreviewUrl] = useState("");
+  const [paymentPreviewLoading, setPaymentPreviewLoading] = useState(false);
+
+  // Modals
+  const [reviewApp, setReviewApp] = useState(null);
+  const [reviewForm, setReviewForm] = useState({
+    applicationStatus: "Under Review",
+    paymentStatus: "pending",
+    adminRemarks: "",
+  });
+
+  const [enrollApp, setEnrollApp] = useState(null);
+  const [enrollForm, setEnrollForm] = useState({
+    internshipProgramme: "",
+    assignedMentor: "",
+    startDate: "",
+    endDate: "",
+    initialPassword: "",
+  });
+
+  const [newOpening, setNewOpening] = useState({
+    title: "",
+    type: "Full-time",
+    location: "Hyderabad / Remote",
+    summary: "",
+    responsibilitiesText: "",
+    requirementsText: "",
+  });
+  const [editCareerApp, setEditCareerApp] = useState(null);
+  const [careerReviewForm, setCareerReviewForm] = useState({
+    status: "Under Review",
+    adminRemarks: "",
+  });
+
+  const [progressStudent, setProgressStudent] = useState(null);
+  const [progressData, setProgressData] = useState(null);
+  const [completingStudentId, setCompletingStudentId] = useState("");
+  const [progressForm, setProgressForm] = useState({
+    overallProgressPercentage: 0,
+    completionStatus: "in_progress",
+    adminFeedback: "",
+    note: "",
+  });
+  const [milestoneForm, setMilestoneForm] = useState({
+    title: "",
+    description: "",
+    dueDate: "",
+  });
+
+  const [newProgramme, setNewProgramme] = useState({
+    title: "",
+    domain: "",
+    description: "",
+    duration: "Duration to be announced",
+    trainingFormat: "Online",
+    assignedMentor: "",
+    feeAmount: "",
+    feeNote: "Fee details will be shared before enrollment",
+  });
+
+  const [newEmployee, setNewEmployee] = useState({
+    fullName: "",
+    email: "",
+    phone: "",
+    password: "",
+    designation: "",
+    department: "",
+  });
+
+  const [newTask, setNewTask] = useState({
+    title: "",
+    description: "",
+    assignedEmployee: "",
+    assignedStudent: "",
+    priority: "medium",
+    dueDate: "",
+  });
+
+  const [certForm, setCertForm] = useState({
+    studentId: "",
+    programmeTitle: "",
+  });
+  const [certPdfFile, setCertPdfFile] = useState(null);
+  const [revokeCert, setRevokeCert] = useState(null);
+  const [revokeReason, setRevokeReason] = useState("");
+
+  const [editEnquiry, setEditEnquiry] = useState(null);
+  const [enquiryForm, setEnquiryForm] = useState({
+    status: "in_progress",
+    adminRemarks: "",
+  });
+
+  const flash = (msg) => {
+    setFeedback(msg);
+    setTimeout(() => setFeedback(""), 5000);
+  };
+
+  const loadTabData = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      if (activeTab === "overview") {
+        const res = await apiRequest("/admin/dashboard");
+        setOverview(res.data);
+      } else if (activeTab === "applications") {
+        const q = appFilter ? `?status=${encodeURIComponent(appFilter)}` : "";
+        const [appRes, intRes, empRes] = await Promise.all([
+          apiRequest(`/applications${q}`),
+          hasPerm("manage_internships")
+            ? apiRequest("/internships?limit=50")
+            : Promise.resolve({ data: { internships: [] } }),
+          hasPerm("manage_employees")
+            ? apiRequest("/employees?limit=50")
+            : Promise.resolve({ data: { employees: [] } }),
+        ]);
+        setApplications(appRes.data.applications || []);
+        setInternships(intRes.data.internships || []);
+        setEmployees(empRes.data.employees || []);
+      } else if (activeTab === "careers") {
+        const q = careerFilter
+          ? `?status=${encodeURIComponent(careerFilter)}`
+          : "";
+        const [openRes, carRes] = await Promise.all([
+          apiRequest("/careers/openings"),
+          apiRequest(`/careers${q}`),
+        ]);
+        setCareerOpenings(openRes.data.openings || []);
+        setCareerApps(carRes.data.applications || []);
+      } else if (activeTab === "students") {
+        const q = studentSearch
+          ? `?search=${encodeURIComponent(studentSearch)}`
+          : "";
+        const res = await apiRequest(`/students${q}`);
+        setStudents(res.data.students || []);
+      } else if (activeTab === "internships") {
+        const [intRes, empRes] = await Promise.all([
+          apiRequest("/internships"),
+          hasPerm("manage_employees")
+            ? apiRequest("/employees?limit=50")
+            : Promise.resolve({ data: { employees: [] } }),
+        ]);
+        setInternships(intRes.data.internships || []);
+        setEmployees(empRes.data.employees || []);
+      } else if (activeTab === "employees") {
+        const res = await apiRequest("/employees");
+        setEmployees(res.data.employees || []);
+      } else if (activeTab === "tasks") {
+        const [tRes, eRes, sRes] = await Promise.all([
+          apiRequest("/tasks"),
+          hasPerm("manage_employees")
+            ? apiRequest("/employees?limit=50")
+            : Promise.resolve({ data: { employees: [] } }),
+          hasPerm("manage_students")
+            ? apiRequest("/students?limit=50")
+            : Promise.resolve({ data: { students: [] } }),
+        ]);
+        setTasks(tRes.data.tasks || []);
+        setEmployees(eRes.data.employees || []);
+        setStudents(sRes.data.students || []);
+      } else if (activeTab === "certificates") {
+        const [cRes, sRes] = await Promise.all([
+          apiRequest("/certificates"),
+          hasPerm("manage_students")
+            ? apiRequest("/students?status=completed&limit=100")
+            : Promise.resolve({ data: { students: [] } }),
+        ]);
+        setCertificates(cRes.data.certificates || []);
+        setStudents(sRes.data.students || []);
+      } else if (activeTab === "enquiries") {
+        const res = await apiRequest("/contact");
+        setEnquiries(res.data.enquiries || []);
+      }
+    } catch (err) {
+      setError(err.userMessage || "Failed to load data.");
+    } finally {
+      setLoading(false);
+    }
+  }, [activeTab, appFilter, careerFilter, studentSearch, hasPerm]);
+
+  useEffect(() => {
+    loadTabData();
+  }, [loadTabData]);
+
+  // Group students by Internship Programme
+  const studentCohorts = useMemo(() => {
+    const map = new Map();
+    for (const stu of students) {
+      const progId = stu.internshipProgramme?._id;
+      const key = progId ? String(progId) : `domain:${stu.internshipDomain}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          title:
+            stu.internshipProgramme?.title ||
+            `${stu.internshipDomain} (General)`,
+          domain: stu.internshipProgramme?.domain || stu.internshipDomain,
+          mentorName: stu.assignedMentor?.fullName || "Unassigned",
+          students: [],
+        });
+      }
+      map.get(key).students.push(stu);
+    }
+    return Array.from(map.values());
+  }, [students]);
+
+  const closeViewAppModal = () => {
+    if (resumePreviewUrl) URL.revokeObjectURL(resumePreviewUrl);
+    if (paymentPreviewUrl) URL.revokeObjectURL(paymentPreviewUrl);
+    setResumePreviewUrl("");
+    setPaymentPreviewUrl("");
+    setViewApp(null);
+  };
+
+  const handleViewApplication = async (app) => {
+    if (resumePreviewUrl) URL.revokeObjectURL(resumePreviewUrl);
+    if (paymentPreviewUrl) URL.revokeObjectURL(paymentPreviewUrl);
+    setResumePreviewUrl("");
+    setPaymentPreviewUrl("");
+    setViewApp(app);
+
+    const name = (
+      app.resumeOriginalName ||
+      app.resumePublicId ||
+      ""
+    ).toLowerCase();
+    const isPdf = name.endsWith(".pdf");
+    setResumePreviewIsPdf(isPdf);
+
+    if (isPdf) {
+      setResumePreviewLoading(true);
+      apiFetchBlob(`/applications/${app._id}/resume/file?mode=view`)
+        .then((blob) => setResumePreviewUrl(URL.createObjectURL(blob)))
+        .catch(() => {})
+        .finally(() => setResumePreviewLoading(false));
+    }
+
+    if (app.paymentScreenshotPublicId) {
+      setPaymentPreviewLoading(true);
+      apiFetchBlob(`/applications/${app._id}/payment-proof/file?mode=view`)
+        .then((blob) => setPaymentPreviewUrl(URL.createObjectURL(blob)))
+        .catch(() => {})
+        .finally(() => setPaymentPreviewLoading(false));
+    }
+  };
+
+  const handleDownloadResume = async (app) => {
+    try {
+      const blob = await apiFetchBlob(
+        `/applications/${app._id}/resume/file?mode=download`,
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download =
+        app.resumeOriginalName || `${app.applicationRefId}-resume.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      alert(err.userMessage || "Failed to download resume.");
+    }
+  };
+
+  const handleDownloadPaymentProof = async (app) => {
+    try {
+      const blob = await apiFetchBlob(
+        `/applications/${app._id}/payment-proof/file?mode=download`,
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download =
+        app.paymentScreenshotOriginalName ||
+        `${app.applicationRefId}-payment.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      alert(err.userMessage || "Failed to download payment screenshot.");
+    }
+  };
+
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest(`/applications/${reviewApp._id}/review`, {
+        method: "PATCH",
+        body: reviewForm,
+      });
+      setReviewApp(null);
+      flash("Application review updated.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to update application.");
+    }
+  };
+
+  const handleEnrollSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest("/students/enroll", {
+        method: "POST",
+        body: {
+          applicationId: enrollApp._id,
+          internshipProgramme: enrollForm.internshipProgramme || null,
+          assignedMentor: enrollForm.assignedMentor || null,
+          startDate: enrollForm.startDate || null,
+          endDate: enrollForm.endDate || null,
+          initialPassword: enrollForm.initialPassword,
+          enrollmentFeeVerified: Boolean(
+            enrollApp.paymentScreenshotPublicId ||
+            enrollApp.paymentStatus === "verified",
+          ),
+        },
+      });
+      setEnrollApp(null);
+      setEnrollForm({
+        internshipProgramme: "",
+        assignedMentor: "",
+        startDate: "",
+        endDate: "",
+        initialPassword: "",
+      });
+      flash("Student enrolled and Student Dashboard created.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Enrollment failed.");
+    }
+  };
+
+  const handleCreateOpening = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest("/careers/openings", {
+        method: "POST",
+        body: {
+          title: newOpening.title,
+          type: newOpening.type,
+          location: newOpening.location,
+          summary: newOpening.summary,
+          responsibilities: newOpening.responsibilitiesText
+            .split("\n")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          requirements: newOpening.requirementsText
+            .split("\n")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          isActive: true,
+        },
+      });
+      setNewOpening({
+        title: "",
+        type: "Full-time",
+        location: "Hyderabad / Remote",
+        summary: "",
+        responsibilitiesText: "",
+        requirementsText: "",
+      });
+      flash("Full-time job opening published.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to create opening.");
+    }
+  };
+
+  const handleToggleOpening = async (opening) => {
+    try {
+      await apiRequest(`/careers/openings/${opening._id}`, {
+        method: "PATCH",
+        body: { isActive: !opening.isActive },
+      });
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to update opening.");
+    }
+  };
+
+  const handleDeleteOpening = async (openingId) => {
+    try {
+      await apiRequest(`/careers/openings/${openingId}`, { method: "DELETE" });
+      flash("Opening removed.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to delete opening.");
+    }
+  };
+
+  const handleCareerReviewSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest(`/careers/${editCareerApp._id}`, {
+        method: "PATCH",
+        body: careerReviewForm,
+      });
+      setEditCareerApp(null);
+      flash("Career application updated.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to update career application.");
+    }
+  };
+
+  const openProgressModal = async (student) => {
+    setProgressStudent(student);
+    try {
+      const res = await apiRequest(`/progress/student/${student._id}`);
+      setProgressData(res.data);
+      setProgressForm({
+        overallProgressPercentage:
+          res.data.progress?.overallProgressPercentage || 0,
+        completionStatus:
+          res.data.progress?.completionStatus === "completed"
+            ? "pending_review"
+            : res.data.progress?.completionStatus || "in_progress",
+        adminFeedback: res.data.progress?.adminFeedback || "",
+        note: "",
+      });
+    } catch (err) {
+      alert(err.userMessage || "Could not load student progress.");
+    }
+  };
+
+  const handleSaveProgress = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest(`/progress/student/${progressStudent._id}`, {
+        method: "PATCH",
+        body: {
+          ...progressForm,
+          overallProgressPercentage: Number(
+            progressForm.overallProgressPercentage,
+          ),
+        },
+      });
+      flash("Student progress updated.");
+      openProgressModal(progressStudent);
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Could not update progress.");
+    }
+  };
+
+  const handleAddMilestone = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest(`/progress/student/${progressStudent._id}/milestones`, {
+        method: "POST",
+        body: {
+          title: milestoneForm.title,
+          description: milestoneForm.description,
+          dueDate: milestoneForm.dueDate || null,
+        },
+      });
+      setMilestoneForm({ title: "", description: "", dueDate: "" });
+      openProgressModal(progressStudent);
+    } catch (err) {
+      alert(err.userMessage || "Could not create milestone.");
+    }
+  };
+
+  const handleMilestoneStatus = async (milestoneId, status) => {
+    try {
+      await apiRequest(`/progress/milestones/${milestoneId}`, {
+        method: "PATCH",
+        body: { status },
+      });
+      openProgressModal(progressStudent);
+    } catch (err) {
+      alert(err.userMessage || "Could not update milestone.");
+    }
+  };
+
+  const handleMarkCourseCompleted = async (studentId, feedbackText = "") => {
+    setCompletingStudentId(studentId);
+    try {
+      const res = await apiRequest(
+        `/progress/student/${studentId}/approve-completion`,
+        {
+          method: "POST",
+          body: feedbackText ? { adminFeedback: feedbackText } : {},
+        },
+      );
+      flash(
+        res.message ||
+          "Course marked completed and official certificate generated automatically.",
+      );
+      if (
+        progressStudent &&
+        String(progressStudent._id) === String(studentId)
+      ) {
+        openProgressModal(progressStudent);
+      }
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Could not complete course.");
+    } finally {
+      setCompletingStudentId("");
+    }
+  };
+
+  const handleCreateProgramme = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest("/internships", {
+        method: "POST",
+        body: {
+          title: newProgramme.title,
+          domain: newProgramme.domain,
+          description: newProgramme.description,
+          duration: newProgramme.duration,
+          trainingFormat: newProgramme.trainingFormat,
+          assignedMentor: newProgramme.assignedMentor || null,
+          programmeFee: {
+            amount: newProgramme.feeAmount
+              ? Number(newProgramme.feeAmount)
+              : null,
+            currency: "INR",
+            feeNote: newProgramme.feeNote,
+          },
+        },
+      });
+      setNewProgramme({
+        title: "",
+        domain: "",
+        description: "",
+        duration: "Duration to be announced",
+        trainingFormat: "Online",
+        assignedMentor: "",
+        feeAmount: "",
+        feeNote: "Fee details will be shared before enrollment",
+      });
+      flash("Internship programme created.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to create programme.");
+    }
+  };
+
+  const handleToggleProgramme = async (prog) => {
+    try {
+      await apiRequest(`/internships/${prog._id}`, {
+        method: "PATCH",
+        body: { isActive: !prog.isActive },
+      });
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to update programme.");
+    }
+  };
+
+  const handleAssignProgrammeMentor = async (progId, mentorUserId) => {
+    try {
+      await apiRequest(`/internships/${progId}`, {
+        method: "PATCH",
+        body: { assignedMentor: mentorUserId || null },
+      });
+      flash("Programme mentor updated and synced to enrolled students.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to assign mentor.");
+    }
+  };
+
+  const handleCreateEmployee = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest("/employees", {
+        method: "POST",
+        body: newEmployee,
+      });
+      setNewEmployee({
+        fullName: "",
+        email: "",
+        phone: "",
+        password: "",
+        designation: "",
+        department: "",
+      });
+      flash("Employee account created.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to create employee.");
+    }
+  };
+
+  const handleToggleEmployeeStatus = async (emp) => {
+    const nextStatus =
+      emp.user?.accountStatus === "active" ? "suspended" : "active";
+    try {
+      await apiRequest(`/employees/${emp._id}/status`, {
+        method: "PATCH",
+        body: { accountStatus: nextStatus },
+      });
+      flash(`Employee account marked ${nextStatus}.`);
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to update status.");
+    }
+  };
+
+  const handleCreateTask = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest("/tasks", {
+        method: "POST",
+        body: {
+          title: newTask.title,
+          description: newTask.description,
+          assignedEmployee: newTask.assignedEmployee || null,
+          assignedStudent: newTask.assignedStudent || null,
+          priority: newTask.priority,
+          dueDate: newTask.dueDate || null,
+        },
+      });
+      setNewTask({
+        title: "",
+        description: "",
+        assignedEmployee: "",
+        assignedStudent: "",
+        priority: "medium",
+        dueDate: "",
+      });
+      flash("Task assigned.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to create task.");
+    }
+  };
+
+  const handleTaskReview = async (taskId, status) => {
+    try {
+      await apiRequest(`/tasks/${taskId}`, {
+        method: "PATCH",
+        body: { status },
+      });
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to update task.");
+    }
+  };
+
+  const handleIssueCertificate = async (e) => {
+    e.preventDefault();
+    if (!certForm.studentId || !certPdfFile) {
+      alert("Select a completed student and upload a PDF certificate.");
+      return;
+    }
+    const fd = new FormData();
+    fd.append("studentId", certForm.studentId);
+    if (certForm.programmeTitle) {
+      fd.append("programmeTitle", certForm.programmeTitle);
+    }
+    fd.append("certificatePdf", certPdfFile);
+
+    try {
+      await apiRequest("/certificates/issue", {
+        method: "POST",
+        body: fd,
+        isFormData: true,
+      });
+      setCertForm({ studentId: "", programmeTitle: "" });
+      setCertPdfFile(null);
+      flash("Official certificate issued.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to issue certificate.");
+    }
+  };
+
+  const handleRevokeSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest(`/certificates/${revokeCert._id}/revoke`, {
+        method: "PATCH",
+        body: { revocationReason: revokeReason },
+      });
+      setRevokeCert(null);
+      setRevokeReason("");
+      flash("Certificate revoked.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to revoke certificate.");
+    }
+  };
+
+  const handleDownloadCert = async (certId) => {
+    try {
+      const res = await apiRequest(`/certificates/${certId}/download`);
+      if (res.data?.downloadUrl) {
+        window.open(res.data.downloadUrl, "_blank", "noopener,noreferrer");
+      }
+    } catch (err) {
+      alert(err.userMessage || "Unable to fetch certificate download.");
+    }
+  };
+
+  const handleUpdateEnquiry = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest(`/contact/${editEnquiry._id}`, {
+        method: "PATCH",
+        body: enquiryForm,
+      });
+      setEditEnquiry(null);
+      flash("Enquiry updated.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to update enquiry.");
+    }
+  };
+
+  const renderStudentCard = (stu) => (
+    <div
+      key={stu._id}
+      className="rounded-xl border border-white/10 bg-[#05070C] p-5"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-mono text-xs font-bold text-cyan">
+            {stu.studentId} · {stu.internshipStatus}
+          </p>
+          <h3 className="mt-1 font-bold text-white">{stu.fullName}</h3>
+          <p className="text-xs text-white/60">
+            {stu.email} · {stu.internshipDomain}
+          </p>
+          <p className="mt-1 text-xs text-white/50">
+            Mentor: {stu.assignedMentor?.fullName || "Unassigned"}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => openProgressModal(stu)}
+            className="rounded-lg bg-electric px-3 py-1.5 text-xs font-semibold text-white"
+          >
+            Progress &amp; Milestones
+          </button>
+          {stu.internshipStatus !== "completed" && (
+            <button
+              type="button"
+              disabled={completingStudentId === stu._id}
+              onClick={() => handleMarkCourseCompleted(stu._id)}
+              className="rounded-lg bg-cyan px-3 py-1.5 text-xs font-bold text-[#05070C] disabled:opacity-60"
+            >
+              {completingStudentId === stu._id
+                ? "Generating…"
+                : "Course Completed"}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <PortalShell
+      roleLabel="Admin Portal"
+      tabs={tabs}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+    >
+      {feedback && (
+        <div className="mb-6 flex items-center gap-2 rounded-xl border border-cyan/40 bg-cyan/10 px-4 py-3 text-sm font-semibold text-cyan">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{feedback}</span>
+        </div>
+      )}
+
+      {error && (
+        <div className="mb-6 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex items-center gap-3 py-16 text-sm text-white/65">
+          <Loader2 className="h-5 w-5 animate-spin text-cyan" />
+          <span>Loading operations data…</span>
+        </div>
+      ) : (
+        <>
+          {activeTab === "overview" && (
+            <div className="space-y-6">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  ["Total Students", overview?.summary?.totalStudents ?? 0],
+                  ["Total Employees", overview?.summary?.totalEmployees ?? 0],
+                  [
+                    "Pending Applications",
+                    overview?.summary?.pendingApplications ?? 0,
+                  ],
+                  [
+                    "Certificates Issued",
+                    overview?.summary?.certificatesIssued ?? 0,
+                  ],
+                  ["Open Enquiries", overview?.summary?.openEnquiries ?? 0],
+                  ["Pending Tasks", overview?.summary?.pendingTasks ?? 0],
+                ].map(([label, val]) => (
+                  <div
+                    key={label}
+                    className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-wider text-white/45">
+                      {label}
+                    </p>
+                    <p className="mt-2 text-2xl font-extrabold text-white">
+                      {val}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-6">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-cyan">
+                  Assigned Permissions
+                </h2>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {(user?.role === "super_admin"
+                    ? ["all_super_admin_privileges"]
+                    : overview?.permissions || []
+                  ).map((p) => (
+                    <span
+                      key={p}
+                      className="rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-semibold text-white/85"
+                    >
+                      {p}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "applications" && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <select
+                  value={appFilter}
+                  onChange={(e) => setAppFilter(e.target.value)}
+                  className="rounded-xl border border-white/15 bg-[#0A0F1C] px-3.5 py-2 text-sm text-white"
+                >
+                  <option value="">All statuses</option>
+                  {[
+                    "Pending",
+                    "Under Review",
+                    "Shortlisted",
+                    "Accepted",
+                    "Rejected",
+                  ].map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-3">
+                {applications.map((app) => (
+                  <div
+                    key={app._id}
+                    className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div>
+                        <p className="font-mono text-xs font-bold text-cyan">
+                          {app.applicationRefId} · {app.applicationStatus} ·
+                          Payment: {app.paymentStatus}
+                        </p>
+                        <h3 className="mt-1 text-base font-bold text-white">
+                          {app.applicantName} ({app.preferredDomain})
+                        </h3>
+                        <p className="mt-1 text-xs text-white/60">
+                          {app.email} · {app.phone} · {app.college} (
+                          {app.degree}, {app.academicYear})
+                        </p>
+                        {app.paymentTransactionId && (
+                          <p className="mt-1 font-mono text-xs text-cyan/90">
+                            UTR / Txn ID: {app.paymentTransactionId}
+                          </p>
+                        )}
+                        <p className="mt-2 text-xs text-white/75">
+                          <strong>Skills:</strong> {app.skills}
+                        </p>
+                        <p className="mt-1 text-xs text-white/65">
+                          {app.motivation}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleViewApplication(app)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-cyan/40 bg-cyan/10 px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan/20"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>View Details &amp; Proofs</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadResume(app)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/5"
+                        >
+                          <Download className="h-3.5 w-3.5 text-cyan" />
+                          <span>Resume</span>
+                        </button>
+                        {app.paymentScreenshotPublicId && (
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadPaymentProof(app)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/5"
+                          >
+                            <Download className="h-3.5 w-3.5 text-cyan" />
+                            <span>Payment</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReviewApp(app);
+                            setReviewForm({
+                              applicationStatus: app.applicationStatus,
+                              paymentStatus: app.paymentStatus || "pending",
+                              adminRemarks: app.adminRemarks || "",
+                            });
+                          }}
+                          className="rounded-lg bg-electric px-3 py-1.5 text-xs font-semibold text-white"
+                        >
+                          Review
+                        </button>
+                        {app.applicationStatus === "Accepted" &&
+                          !app.enrolledStudent &&
+                          hasPerm("manage_students") && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEnrollApp(app);
+                                setEnrollForm((f) => ({
+                                  ...f,
+                                  internshipProgramme:
+                                    app.internshipProgramme?._id ||
+                                    app.internshipProgramme ||
+                                    "",
+                                  assignedMentor: "",
+                                }));
+                              }}
+                              className="rounded-lg bg-cyan px-3 py-1.5 text-xs font-bold text-[#05070C]"
+                            >
+                              Enroll Student
+                            </button>
+                          )}
+                        {app.enrolledStudent && (
+                          <span className="rounded-lg border border-cyan/30 bg-cyan/10 px-2.5 py-1.5 text-xs font-semibold text-cyan">
+                            Enrolled ({app.enrolledStudent.studentId})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                {applications.length === 0 && (
+                  <p className="text-sm text-white/55">
+                    No internship applications found.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "careers" && (
+            <div className="space-y-8">
+              <div className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
+                <form
+                  onSubmit={handleCreateOpening}
+                  className="space-y-3.5 rounded-2xl border border-white/10 bg-[#0A0F1C] p-6"
+                >
+                  <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+                    <Plus className="h-4 w-4 text-cyan" />
+                    <span>Add Full-Time Job Opening</span>
+                  </h2>
+                  <input
+                    required
+                    placeholder="Job title (e.g., Frontend Developer)"
+                    value={newOpening.title}
+                    onChange={(e) =>
+                      setNewOpening((p) => ({ ...p, title: e.target.value }))
+                    }
+                    className={inputCls}
+                  />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <select
+                      value={newOpening.type}
+                      onChange={(e) =>
+                        setNewOpening((p) => ({ ...p, type: e.target.value }))
+                      }
+                      className={inputCls}
+                    >
+                      <option value="Full-time">Full-time</option>
+                      <option value="Part-time">Part-time</option>
+                      <option value="Contract">Contract</option>
+                    </select>
+                    <input
+                      required
+                      placeholder="Location"
+                      value={newOpening.location}
+                      onChange={(e) =>
+                        setNewOpening((p) => ({
+                          ...p,
+                          location: e.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <textarea
+                    required
+                    rows={2}
+                    placeholder="Role summary"
+                    value={newOpening.summary}
+                    onChange={(e) =>
+                      setNewOpening((p) => ({ ...p, summary: e.target.value }))
+                    }
+                    className={inputCls}
+                  />
+                  <textarea
+                    rows={3}
+                    placeholder="Responsibilities (one per line)"
+                    value={newOpening.responsibilitiesText}
+                    onChange={(e) =>
+                      setNewOpening((p) => ({
+                        ...p,
+                        responsibilitiesText: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  />
+                  <textarea
+                    rows={3}
+                    placeholder="Requirements (one per line)"
+                    value={newOpening.requirementsText}
+                    onChange={(e) =>
+                      setNewOpening((p) => ({
+                        ...p,
+                        requirementsText: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-electric px-5 py-2.5 text-sm font-semibold text-white"
+                  >
+                    Publish Opening
+                  </button>
+                </form>
+
+                <div className="space-y-3">
+                  <h2 className="text-lg font-bold text-white">
+                    Published Job Openings
+                  </h2>
+                  {careerOpenings.map((op) => (
+                    <div
+                      key={op._id}
+                      className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-bold uppercase text-cyan">
+                            {op.type} · {op.location}
+                          </p>
+                          <h3 className="mt-1 font-bold text-white">
+                            {op.title}
+                          </h3>
+                          <p className="mt-1 text-xs text-white/60">
+                            {op.summary}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleOpening(op)}
+                            className={`rounded-lg px-3 py-1 text-xs font-semibold ${
+                              op.isActive
+                                ? "bg-cyan/15 text-cyan"
+                                : "bg-white/10 text-white/60"
+                            }`}
+                          >
+                            {op.isActive ? "Active" : "Paused"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteOpening(op._id)}
+                            className="rounded-lg bg-red-500/15 p-1.5 text-red-200 hover:bg-red-500/25"
+                            title="Delete opening"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {careerOpenings.length === 0 && (
+                    <p className="text-sm text-white/55">
+                      No full-time openings added yet.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="border-t border-white/10 pt-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-lg font-bold text-white">
+                    Full-Time Career Applications
+                  </h2>
+                  <select
+                    value={careerFilter}
+                    onChange={(e) => setCareerFilter(e.target.value)}
+                    className="rounded-xl border border-white/15 bg-[#0A0F1C] px-3.5 py-2 text-sm text-white"
+                  >
+                    <option value="">All statuses</option>
+                    {[
+                      "Pending",
+                      "Under Review",
+                      "Shortlisted",
+                      "Hired",
+                      "Rejected",
+                    ].map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-3">
+                  {careerApps.map((app) => (
+                    <div
+                      key={app._id}
+                      className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <p className="font-mono text-xs font-bold text-cyan">
+                            {app.applicationRefId} · {app.status}
+                          </p>
+                          <h3 className="mt-1 text-base font-bold text-white">
+                            {app.applicantName} ({app.role})
+                          </h3>
+                          <p className="mt-1 text-xs text-white/60">
+                            {app.email} {app.phone ? `· ${app.phone}` : ""}
+                          </p>
+                          <p className="mt-2 whitespace-pre-line text-sm text-white/75">
+                            {app.message}
+                          </p>
+                          {app.portfolioLink && (
+                            <a
+                              href={app.portfolioLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-cyan hover:underline"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              <span>Resume / Portfolio Link</span>
+                            </a>
+                          )}
+                          {app.adminRemarks && (
+                            <p className="mt-2 text-xs text-cyan">
+                              Remarks: {app.adminRemarks}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditCareerApp(app);
+                            setCareerReviewForm({
+                              status: app.status,
+                              adminRemarks: app.adminRemarks || "",
+                            });
+                          }}
+                          className="rounded-lg bg-electric px-3 py-1.5 text-xs font-semibold text-white"
+                        >
+                          Review
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {careerApps.length === 0 && (
+                    <p className="text-sm text-white/55">
+                      No full-time career applications yet.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "students" && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-1 gap-2">
+                  <input
+                    type="text"
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                    placeholder="Search by name, email, or STU ID..."
+                    className="max-w-sm flex-1 rounded-xl border border-white/15 bg-[#0A0F1C] px-3.5 py-2 text-sm text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={loadTabData}
+                    className="rounded-xl bg-electric px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    Search
+                  </button>
+                </div>
+
+                <div className="flex rounded-xl border border-white/15 bg-[#0A0F1C] p-1 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setGroupStudentsByCohort(true)}
+                    className={`rounded-lg px-3 py-1.5 transition ${
+                      groupStudentsByCohort
+                        ? "bg-electric text-white"
+                        : "text-white/60 hover:text-white"
+                    }`}
+                  >
+                    Grouped by Internship
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGroupStudentsByCohort(false)}
+                    className={`rounded-lg px-3 py-1.5 transition ${
+                      !groupStudentsByCohort
+                        ? "bg-electric text-white"
+                        : "text-white/60 hover:text-white"
+                    }`}
+                  >
+                    All List
+                  </button>
+                </div>
+              </div>
+
+              {students.length === 0 ? (
+                <p className="text-sm text-white/55">No students found.</p>
+              ) : groupStudentsByCohort ? (
+                <div className="space-y-6">
+                  {studentCohorts.map((cohort) => (
+                    <div
+                      key={cohort.key}
+                      className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+                        <div>
+                          <h3 className="text-base font-bold text-white">
+                            {cohort.title}
+                          </h3>
+                          <p className="text-xs text-white/55">
+                            Domain: {cohort.domain} · Programme Mentor:{" "}
+                            <span className="font-semibold text-cyan">
+                              {cohort.mentorName}
+                            </span>
+                          </p>
+                        </div>
+                        <span className="rounded-full border border-cyan/30 bg-cyan/10 px-3 py-1 text-xs font-bold text-cyan">
+                          {cohort.students.length} Student
+                          {cohort.students.length === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                      <div className="mt-4 grid gap-4 md:grid-cols-2">
+                        {cohort.students.map(renderStudentCard)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {students.map(renderStudentCard)}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "internships" && (
+            <div className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
+              <form
+                onSubmit={handleCreateProgramme}
+                className="space-y-4 rounded-2xl border border-white/10 bg-[#0A0F1C] p-6"
+              >
+                <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+                  <Plus className="h-4 w-4 text-cyan" />
+                  <span>Add Internship Programme</span>
+                </h2>
+                <div>
+                  <label className="text-xs text-white/75">Title</label>
+                  <input
+                    required
+                    value={newProgramme.title}
+                    onChange={(e) =>
+                      setNewProgramme((p) => ({ ...p, title: e.target.value }))
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs text-white/75">Domain</label>
+                    <input
+                      required
+                      value={newProgramme.domain}
+                      onChange={(e) =>
+                        setNewProgramme((p) => ({
+                          ...p,
+                          domain: e.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-white/75">Duration</label>
+                    <input
+                      value={newProgramme.duration}
+                      onChange={(e) =>
+                        setNewProgramme((p) => ({
+                          ...p,
+                          duration: e.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs text-white/75">Format</label>
+                    <select
+                      value={newProgramme.trainingFormat}
+                      onChange={(e) =>
+                        setNewProgramme((p) => ({
+                          ...p,
+                          trainingFormat: e.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                    >
+                      <option value="Online">Online</option>
+                      <option value="Offline">Offline</option>
+                      <option value="Hybrid">Hybrid</option>
+                      <option value="To be announced">To be announced</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs text-white/75">
+                      Fee Amount (INR)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={newProgramme.feeAmount}
+                      onChange={(e) =>
+                        setNewProgramme((p) => ({
+                          ...p,
+                          feeAmount: e.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs text-white/75">
+                    Assign Programme Mentor (Auto-assigned to enrolled students)
+                  </label>
+                  <select
+                    value={newProgramme.assignedMentor}
+                    onChange={(e) =>
+                      setNewProgramme((p) => ({
+                        ...p,
+                        assignedMentor: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  >
+                    <option value="">No mentor assigned yet</option>
+                    {employees.map((emp) => (
+                      <option key={emp._id} value={emp.user?._id || ""}>
+                        {emp.fullName} ({emp.designation})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-white/75">Description</label>
+                  <textarea
+                    required
+                    rows={3}
+                    value={newProgramme.description}
+                    onChange={(e) =>
+                      setNewProgramme((p) => ({
+                        ...p,
+                        description: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-electric px-5 py-2.5 text-sm font-semibold text-white"
+                >
+                  Create Programme
+                </button>
+              </form>
+
+              <div className="space-y-3">
+                {internships.map((prog) => (
+                  <div
+                    key={prog._id}
+                    className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold uppercase text-cyan">
+                          {prog.domain} · {prog.trainingFormat} ·{" "}
+                          {prog.enrolledCount ?? 0} Enrolled
+                        </p>
+                        <h3 className="mt-1 font-bold text-white">
+                          {prog.title}
+                        </h3>
+                        <p className="mt-1 text-xs text-white/60">
+                          {prog.duration} ·{" "}
+                          {prog.programmeFee?.amount != null
+                            ? `${prog.programmeFee.currency} ${prog.programmeFee.amount}`
+                            : prog.programmeFee?.feeNote}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleProgramme(prog)}
+                        className={`rounded-lg px-3 py-1 text-xs font-semibold ${
+                          prog.isActive
+                            ? "bg-cyan/15 text-cyan"
+                            : "bg-white/10 text-white/60"
+                        }`}
+                      >
+                        {prog.isActive ? "Active" : "Inactive"}
+                      </button>
+                    </div>
+
+                    <div className="mt-4 border-t border-white/10 pt-3">
+                      <label className="text-[11px] font-semibold uppercase tracking-wider text-white/50">
+                        Programme Mentor
+                      </label>
+                      <select
+                        value={prog.assignedMentor?._id || ""}
+                        onChange={(e) =>
+                          handleAssignProgrammeMentor(prog._id, e.target.value)
+                        }
+                        className="mt-1 w-full rounded-xl border border-white/15 bg-[#05070C] px-3 py-1.5 text-xs text-white"
+                      >
+                        <option value="">Unassigned</option>
+                        {employees.map((emp) => (
+                          <option key={emp._id} value={emp.user?._id || ""}>
+                            {emp.fullName} ({emp.designation})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "employees" && (
+            <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+              <form
+                onSubmit={handleCreateEmployee}
+                className="space-y-3.5 rounded-2xl border border-white/10 bg-[#0A0F1C] p-6"
+              >
+                <h2 className="text-lg font-bold text-white">
+                  Create Employee
+                </h2>
+                <input
+                  required
+                  placeholder="Full name"
+                  value={newEmployee.fullName}
+                  onChange={(e) =>
+                    setNewEmployee((p) => ({ ...p, fullName: e.target.value }))
+                  }
+                  className={inputCls}
+                />
+                <input
+                  required
+                  type="email"
+                  placeholder="Email"
+                  value={newEmployee.email}
+                  onChange={(e) =>
+                    setNewEmployee((p) => ({ ...p, email: e.target.value }))
+                  }
+                  className={inputCls}
+                />
+                <input
+                  placeholder="Phone"
+                  value={newEmployee.phone}
+                  onChange={(e) =>
+                    setNewEmployee((p) => ({ ...p, phone: e.target.value }))
+                  }
+                  className={inputCls}
+                />
+                <input
+                  required
+                  type="password"
+                  placeholder="Initial password (8+ chars, Aa1)"
+                  value={newEmployee.password}
+                  onChange={(e) =>
+                    setNewEmployee((p) => ({ ...p, password: e.target.value }))
+                  }
+                  className={inputCls}
+                />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <input
+                    required
+                    placeholder="Designation"
+                    value={newEmployee.designation}
+                    onChange={(e) =>
+                      setNewEmployee((p) => ({
+                        ...p,
+                        designation: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  />
+                  <input
+                    required
+                    placeholder="Department"
+                    value={newEmployee.department}
+                    onChange={(e) =>
+                      setNewEmployee((p) => ({
+                        ...p,
+                        department: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-electric px-5 py-2.5 text-sm font-semibold text-white"
+                >
+                  Create Employee
+                </button>
+              </form>
+
+              <div className="space-y-3">
+                {employees.map((emp) => (
+                  <div
+                    key={emp._id}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                  >
+                    <div>
+                      <p className="font-mono text-xs font-bold text-cyan">
+                        {emp.employeeId} · {emp.department}
+                      </p>
+                      <h3 className="mt-1 font-bold text-white">
+                        {emp.fullName}
+                      </h3>
+                      <p className="text-xs text-white/60">
+                        {emp.designation} · {emp.email}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleEmployeeStatus(emp)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                        emp.user?.accountStatus === "active"
+                          ? "bg-red-500/15 text-red-200"
+                          : "bg-cyan/15 text-cyan"
+                      }`}
+                    >
+                      {emp.user?.accountStatus === "active"
+                        ? "Suspend"
+                        : "Activate"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "tasks" && (
+            <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+              <form
+                onSubmit={handleCreateTask}
+                className="space-y-3.5 rounded-2xl border border-white/10 bg-[#0A0F1C] p-6"
+              >
+                <h2 className="text-lg font-bold text-white">Assign Task</h2>
+                <input
+                  required
+                  placeholder="Task title"
+                  value={newTask.title}
+                  onChange={(e) =>
+                    setNewTask((p) => ({ ...p, title: e.target.value }))
+                  }
+                  className={inputCls}
+                />
+                <textarea
+                  rows={3}
+                  placeholder="Description"
+                  value={newTask.description}
+                  onChange={(e) =>
+                    setNewTask((p) => ({ ...p, description: e.target.value }))
+                  }
+                  className={inputCls}
+                />
+                <select
+                  value={newTask.assignedEmployee}
+                  onChange={(e) =>
+                    setNewTask((p) => ({
+                      ...p,
+                      assignedEmployee: e.target.value,
+                    }))
+                  }
+                  className={inputCls}
+                >
+                  <option value="">Assign Employee (optional)</option>
+                  {employees.map((e) => (
+                    <option key={e._id} value={e.user?._id || ""}>
+                      {e.fullName} ({e.employeeId})
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={newTask.assignedStudent}
+                  onChange={(e) =>
+                    setNewTask((p) => ({
+                      ...p,
+                      assignedStudent: e.target.value,
+                    }))
+                  }
+                  className={inputCls}
+                >
+                  <option value="">Assign Student (optional)</option>
+                  {students.map((s) => (
+                    <option key={s._id} value={s._id}>
+                      {s.fullName} ({s.studentId})
+                    </option>
+                  ))}
+                </select>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <select
+                    value={newTask.priority}
+                    onChange={(e) =>
+                      setNewTask((p) => ({ ...p, priority: e.target.value }))
+                    }
+                    className={inputCls}
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                  <input
+                    type="date"
+                    value={newTask.dueDate}
+                    onChange={(e) =>
+                      setNewTask((p) => ({ ...p, dueDate: e.target.value }))
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-electric px-5 py-2.5 text-sm font-semibold text-white"
+                >
+                  Create Task
+                </button>
+              </form>
+
+              <div className="space-y-3">
+                {tasks.map((t) => (
+                  <div
+                    key={t._id}
+                    className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold uppercase text-cyan">
+                          {t.priority} · {t.status.replace("_", " ")}
+                        </p>
+                        <h3 className="mt-1 font-bold text-white">{t.title}</h3>
+                        <p className="text-xs text-white/60">
+                          {t.assignedEmployee
+                            ? `Employee: ${t.assignedEmployee.fullName}`
+                            : ""}
+                          {t.assignedStudent
+                            ? ` Student: ${t.assignedStudent.fullName}`
+                            : ""}
+                        </p>
+                        {t.submissionDetails?.summary && (
+                          <p className="mt-2 text-xs text-white/75">
+                            Submission: {t.submissionDetails.summary}
+                          </p>
+                        )}
+                      </div>
+                      {t.status !== "completed" && (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleTaskReview(t._id, "completed")}
+                            className="rounded-lg bg-cyan px-3 py-1.5 text-xs font-bold text-[#05070C]"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleTaskReview(t._id, "revision_requested")
+                            }
+                            className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white"
+                          >
+                            Revise
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "certificates" && (
+            <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+              <form
+                onSubmit={handleIssueCertificate}
+                className="space-y-4 rounded-2xl border border-white/10 bg-[#0A0F1C] p-6"
+              >
+                <h2 className="text-lg font-bold text-white">
+                  Issue Custom Certificate (Optional Override)
+                </h2>
+                <p className="text-xs text-white/55">
+                  Certificates are automatically generated when you click
+                  &ldquo;Course Completed&rdquo;.
+                </p>
+                <div>
+                  <label className="text-xs text-white/75">
+                    Completed Student
+                  </label>
+                  <select
+                    required
+                    value={certForm.studentId}
+                    onChange={(e) =>
+                      setCertForm((p) => ({ ...p, studentId: e.target.value }))
+                    }
+                    className={inputCls}
+                  >
+                    <option value="">Select completed student…</option>
+                    {students.map((s) => (
+                      <option key={s._id} value={s._id}>
+                        {s.fullName} ({s.studentId}) — {s.internshipDomain}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-white/75">
+                    Programme Title (optional)
+                  </label>
+                  <input
+                    value={certForm.programmeTitle}
+                    onChange={(e) =>
+                      setCertForm((p) => ({
+                        ...p,
+                        programmeTitle: e.target.value,
+                      }))
+                    }
+                    placeholder="Defaults to enrolled programme"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-white/75">
+                    Official Certificate PDF (max 5 MB)
+                  </label>
+                  <input
+                    required
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={(e) =>
+                      setCertPdfFile(e.target.files?.[0] || null)
+                    }
+                    className="mt-1.5 block w-full text-xs text-white/80"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-electric px-5 py-2.5 text-sm font-semibold text-white"
+                >
+                  Issue Certificate &amp; Generate QR
+                </button>
+              </form>
+
+              <div className="space-y-3">
+                {certificates.map((cert) => (
+                  <div
+                    key={cert._id}
+                    className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                  >
+                    <div>
+                      <p className="font-mono text-xs font-bold text-cyan">
+                        {cert.certificateId} · {cert.certificateStatus}
+                      </p>
+                      <h3 className="mt-1 font-bold text-white">
+                        {cert.studentNameAtIssuance}
+                      </h3>
+                      <p className="text-xs text-white/60">
+                        {cert.internshipDomain} ·{" "}
+                        {new Date(cert.issueDate).toLocaleDateString()}
+                      </p>
+                      {cert.revocationReason && (
+                        <p className="mt-1 text-xs text-red-300">
+                          Revoked: {cert.revocationReason}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadCert(cert._id)}
+                        className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white"
+                      >
+                        PDF
+                      </button>
+                      {cert.certificateStatus === "Issued" && (
+                        <button
+                          type="button"
+                          onClick={() => setRevokeCert(cert)}
+                          className="rounded-lg bg-red-500/15 px-3 py-1.5 text-xs font-semibold text-red-200"
+                        >
+                          Revoke
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "enquiries" && (
+            <div className="space-y-3">
+              {enquiries.map((enq) => (
+                <div
+                  key={enq._id}
+                  className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <p className="font-mono text-xs font-bold text-cyan">
+                        {enq.enquiryRefId} · {enq.status}
+                      </p>
+                      <h3 className="mt-1 font-bold text-white">
+                        {enq.name} ({enq.service})
+                      </h3>
+                      <p className="text-xs text-white/60">
+                        {enq.email} {enq.phone ? `· ${enq.phone}` : ""}
+                      </p>
+                      <p className="mt-2 text-sm text-white/75">
+                        {enq.message}
+                      </p>
+                      {enq.adminRemarks && (
+                        <p className="mt-2 text-xs text-cyan">
+                          Remarks: {enq.adminRemarks}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditEnquiry(enq);
+                        setEnquiryForm({
+                          status: enq.status,
+                          adminRemarks: enq.adminRemarks || "",
+                        });
+                      }}
+                      className="rounded-lg bg-electric px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                      Update
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {enquiries.length === 0 && (
+                <p className="text-sm text-white/55">
+                  No contact enquiries yet.
+                </p>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* View Application, Resume & Payment Screenshot Modal */}
+      {viewApp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={closeViewAppModal}
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+          />
+          <div className="relative z-10 flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0A0F1C] p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
+              <div>
+                <p className="font-mono text-xs font-bold text-cyan">
+                  {viewApp.applicationRefId} · {viewApp.applicationStatus} ·
+                  Payment: {viewApp.paymentStatus}
+                </p>
+                <h3 className="mt-1 text-lg font-bold text-white">
+                  {viewApp.applicantName} — {viewApp.preferredDomain}
+                </h3>
+                <p className="mt-1 text-xs text-white/60">
+                  {viewApp.email} · {viewApp.phone} · {viewApp.college} (
+                  {viewApp.degree}, {viewApp.academicYear})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeViewAppModal}
+                className="rounded-lg p-1.5 text-white/60 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid gap-5 overflow-y-auto pr-1 lg:grid-cols-2">
+              <div className="space-y-4">
+                <div className="space-y-3 rounded-xl border border-white/10 bg-[#05070C] p-4 text-xs text-white/80">
+                  <div>
+                    <p className="font-bold uppercase tracking-wider text-white/45">
+                      Skills
+                    </p>
+                    <p className="mt-1">{viewApp.skills}</p>
+                  </div>
+                  <div>
+                    <p className="font-bold uppercase tracking-wider text-white/45">
+                      Motivation
+                    </p>
+                    <p className="mt-1 whitespace-pre-line">
+                      {viewApp.motivation}
+                    </p>
+                  </div>
+                  {viewApp.paymentTransactionId && (
+                    <div>
+                      <p className="font-bold uppercase tracking-wider text-cyan">
+                        Transaction / UTR ID
+                      </p>
+                      <p className="mt-1 font-mono font-bold text-white">
+                        {viewApp.paymentTransactionId}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-[#05070C] p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <p className="text-xs font-bold uppercase tracking-wider text-cyan">
+                      Payment Screenshot
+                    </p>
+                    {viewApp.paymentScreenshotPublicId && (
+                      <div className="flex items-center gap-2">
+                        {paymentPreviewUrl && (
+                          <a
+                            href={paymentPreviewUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-cyan hover:underline"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            <span>Open</span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadPaymentProof(viewApp)}
+                          className="inline-flex items-center gap-1 rounded bg-white/10 px-2.5 py-1 text-xs font-semibold text-white"
+                        >
+                          <Download className="h-3 w-3" />
+                          <span>Download</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {paymentPreviewLoading ? (
+                    <div className="flex h-48 items-center justify-center gap-2 text-xs text-white/60">
+                      <Loader2 className="h-4 w-4 animate-spin text-cyan" />
+                      <span>Loading payment proof…</span>
+                    </div>
+                  ) : paymentPreviewUrl ? (
+                    <img
+                      src={paymentPreviewUrl}
+                      alt="Uploaded payment screenshot"
+                      className="mx-auto max-h-72 rounded-lg border border-white/10 object-contain"
+                    />
+                  ) : (
+                    <p className="py-6 text-center text-xs text-white/50">
+                      No payment screenshot uploaded.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col rounded-xl border border-white/10 bg-[#05070C] p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="text-xs font-bold uppercase tracking-wider text-cyan">
+                    Applicant Resume
+                  </p>
+                  <div className="flex items-center gap-2">
+                    {resumePreviewUrl && (
+                      <a
+                        href={resumePreviewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-cyan hover:underline"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        <span>Open Tab</span>
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadResume(viewApp)}
+                      className="inline-flex items-center gap-1 rounded bg-electric px-2.5 py-1 text-xs font-semibold text-white"
+                    >
+                      <Download className="h-3 w-3" />
+                      <span>Download</span>
+                    </button>
+                  </div>
+                </div>
+
+                {resumePreviewLoading ? (
+                  <div className="flex h-[420px] items-center justify-center gap-2 text-xs text-white/60">
+                    <Loader2 className="h-4 w-4 animate-spin text-cyan" />
+                    <span>Loading resume preview…</span>
+                  </div>
+                ) : resumePreviewIsPdf && resumePreviewUrl ? (
+                  <iframe
+                    title="Applicant Resume Preview"
+                    src={resumePreviewUrl}
+                    className="h-[440px] w-full rounded-lg border-0"
+                  />
+                ) : (
+                  <div className="flex h-[420px] flex-col items-center justify-center p-6 text-center text-xs text-white/65">
+                    <p>
+                      Inline preview is available for PDF files. File:{" "}
+                      <strong className="text-white">
+                        {viewApp.resumeOriginalName || "Resume"}
+                      </strong>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadResume(viewApp)}
+                      className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-electric px-4 py-2 font-semibold text-white"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Download Resume</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Review Internship Application Modal */}
+      {reviewApp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => setReviewApp(null)}
+            className="fixed inset-0 bg-black/80"
+          />
+          <form
+            onSubmit={handleReviewSubmit}
+            className="relative z-10 w-full max-w-md space-y-4 rounded-2xl border border-white/15 bg-[#0A0F1C] p-6"
+          >
+            <h3 className="text-lg font-bold text-white">
+              Review: {reviewApp.applicantName}
+            </h3>
+            <div>
+              <label className="text-xs text-white/70">
+                Application Status
+              </label>
+              <select
+                value={reviewForm.applicationStatus}
+                onChange={(e) =>
+                  setReviewForm((p) => ({
+                    ...p,
+                    applicationStatus: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              >
+                {[
+                  "Pending",
+                  "Under Review",
+                  "Shortlisted",
+                  "Accepted",
+                  "Rejected",
+                ].map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-white/70">Payment Status</label>
+              <select
+                value={reviewForm.paymentStatus}
+                onChange={(e) =>
+                  setReviewForm((p) => ({
+                    ...p,
+                    paymentStatus: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              >
+                <option value="pending">Pending Verification</option>
+                <option value="verified">Verified</option>
+                <option value="refunded">Refunded</option>
+                <option value="not_initiated">Not Initiated</option>
+              </select>
+            </div>
+            <textarea
+              rows={3}
+              placeholder="Admin remarks..."
+              value={reviewForm.adminRemarks}
+              onChange={(e) =>
+                setReviewForm((p) => ({ ...p, adminRemarks: e.target.value }))
+              }
+              className={inputCls}
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReviewApp(null)}
+                className="rounded-lg border border-white/15 px-4 py-2 text-xs text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-electric px-4 py-2 text-xs font-semibold text-white"
+              >
+                Save Review
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Review Career Application Modal */}
+      {editCareerApp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => setEditCareerApp(null)}
+            className="fixed inset-0 bg-black/80"
+          />
+          <form
+            onSubmit={handleCareerReviewSubmit}
+            className="relative z-10 w-full max-w-md space-y-4 rounded-2xl border border-white/15 bg-[#0A0F1C] p-6"
+          >
+            <h3 className="text-lg font-bold text-white">
+              Career Application: {editCareerApp.applicantName}
+            </h3>
+            <select
+              value={careerReviewForm.status}
+              onChange={(e) =>
+                setCareerReviewForm((p) => ({ ...p, status: e.target.value }))
+              }
+              className={inputCls}
+            >
+              {[
+                "Pending",
+                "Under Review",
+                "Shortlisted",
+                "Hired",
+                "Rejected",
+              ].map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <textarea
+              rows={3}
+              placeholder="Hiring remarks..."
+              value={careerReviewForm.adminRemarks}
+              onChange={(e) =>
+                setCareerReviewForm((p) => ({
+                  ...p,
+                  adminRemarks: e.target.value,
+                }))
+              }
+              className={inputCls}
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditCareerApp(null)}
+                className="rounded-lg border border-white/15 px-4 py-2 text-xs text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-electric px-4 py-2 text-xs font-semibold text-white"
+              >
+                Save
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Enroll Student Modal */}
+      {enrollApp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => setEnrollApp(null)}
+            className="fixed inset-0 bg-black/80"
+          />
+          <form
+            onSubmit={handleEnrollSubmit}
+            className="relative z-10 w-full max-w-md space-y-3 rounded-2xl border border-white/15 bg-[#0A0F1C] p-6"
+          >
+            <h3 className="text-lg font-bold text-white">
+              Enroll Student: {enrollApp.applicantName}
+            </h3>
+            <div>
+              <label className="text-xs text-white/75">
+                Internship Programme
+              </label>
+              <select
+                value={enrollForm.internshipProgramme}
+                onChange={(e) =>
+                  setEnrollForm((p) => ({
+                    ...p,
+                    internshipProgramme: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              >
+                <option value="">Select Internship Programme</option>
+                {internships.map((i) => (
+                  <option key={i._id} value={i._id}>
+                    {i.title}
+                    {i.assignedMentor?.fullName
+                      ? ` (Mentor: ${i.assignedMentor.fullName})`
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-white/75">
+                Mentor (defaults to Programme Mentor)
+              </label>
+              <select
+                value={enrollForm.assignedMentor}
+                onChange={(e) =>
+                  setEnrollForm((p) => ({
+                    ...p,
+                    assignedMentor: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              >
+                <option value="">Use Programme Mentor (Auto)</option>
+                {employees.map((e) => (
+                  <option key={e._id} value={e.user?._id || ""}>
+                    {e.fullName} ({e.designation})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                type="date"
+                value={enrollForm.startDate}
+                onChange={(e) =>
+                  setEnrollForm((p) => ({ ...p, startDate: e.target.value }))
+                }
+                className={inputCls}
+              />
+              <input
+                type="date"
+                value={enrollForm.endDate}
+                onChange={(e) =>
+                  setEnrollForm((p) => ({ ...p, endDate: e.target.value }))
+                }
+                className={inputCls}
+              />
+            </div>
+            <input
+              required
+              type="password"
+              placeholder="Initial student password (8+ chars, Aa1)"
+              value={enrollForm.initialPassword}
+              onChange={(e) =>
+                setEnrollForm((p) => ({
+                  ...p,
+                  initialPassword: e.target.value,
+                }))
+              }
+              className={inputCls}
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEnrollApp(null)}
+                className="rounded-lg border border-white/15 px-4 py-2 text-xs text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-cyan px-4 py-2 text-xs font-bold text-[#05070C]"
+              >
+                Confirm &amp; Create Student Dashboard
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Student Progress & Milestones Modal */}
+      {progressStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => setProgressStudent(null)}
+            className="fixed inset-0 bg-black/80"
+          />
+          <div className="relative z-10 max-h-[90dvh] w-full max-w-2xl space-y-6 overflow-y-auto rounded-2xl border border-white/15 bg-[#0A0F1C] p-6">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-white">
+                  {progressStudent.fullName} ({progressStudent.studentId})
+                </h3>
+                <p className="text-xs text-cyan">
+                  Status: {progressData?.progress?.completionStatus || "—"} ·{" "}
+                  {progressData?.progress?.overallProgressPercentage ?? 0}%
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProgressStudent(null)}
+                className="text-white/60 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProgress} className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="text-xs text-white/75">Progress %</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={progressForm.overallProgressPercentage}
+                    onChange={(e) =>
+                      setProgressForm((p) => ({
+                        ...p,
+                        overallProgressPercentage: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-white/75">Stage</label>
+                  <select
+                    value={progressForm.completionStatus}
+                    onChange={(e) =>
+                      setProgressForm((p) => ({
+                        ...p,
+                        completionStatus: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  >
+                    <option value="not_started">Not Started</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="pending_review">Pending Review</option>
+                  </select>
+                </div>
+              </div>
+              <textarea
+                rows={2}
+                placeholder="Admin / Mentor feedback..."
+                value={progressForm.adminFeedback}
+                onChange={(e) =>
+                  setProgressForm((p) => ({
+                    ...p,
+                    adminFeedback: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  className="rounded-lg bg-electric px-4 py-2 text-xs font-semibold text-white"
+                >
+                  Save Progress
+                </button>
+                {progressData?.progress?.completionStatus !== "completed" && (
+                  <button
+                    type="button"
+                    disabled={completingStudentId === progressStudent._id}
+                    onClick={() =>
+                      handleMarkCourseCompleted(
+                        progressStudent._id,
+                        progressForm.adminFeedback,
+                      )
+                    }
+                    className="rounded-lg bg-cyan px-4 py-2 text-xs font-bold text-[#05070C] disabled:opacity-60"
+                  >
+                    {completingStudentId === progressStudent._id
+                      ? "Completing & Generating…"
+                      : "Course Completed & Generate Certificate"}
+                  </button>
+                )}
+              </div>
+            </form>
+
+            <div className="border-t border-white/10 pt-4">
+              <h4 className="text-sm font-bold text-white">Milestones</h4>
+              <form
+                onSubmit={handleAddMilestone}
+                className="mt-3 flex flex-wrap gap-2"
+              >
+                <input
+                  required
+                  placeholder="Milestone title"
+                  value={milestoneForm.title}
+                  onChange={(e) =>
+                    setMilestoneForm((p) => ({ ...p, title: e.target.value }))
+                  }
+                  className="flex-1 rounded-xl border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white"
+                />
+                <input
+                  type="date"
+                  value={milestoneForm.dueDate}
+                  onChange={(e) =>
+                    setMilestoneForm((p) => ({ ...p, dueDate: e.target.value }))
+                  }
+                  className="rounded-xl border border-white/15 bg-[#05070C] px-3 py-2 text-xs text-white"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20"
+                >
+                  Add Milestone
+                </button>
+              </form>
+
+              <ul className="mt-4 space-y-2">
+                {(progressData?.milestones || []).map((m) => (
+                  <li
+                    key={m._id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#05070C] px-3.5 py-2.5 text-xs"
+                  >
+                    <span className="font-semibold text-white">{m.title}</span>
+                    <select
+                      value={m.status}
+                      onChange={(e) =>
+                        handleMilestoneStatus(m._id, e.target.value)
+                      }
+                      className="rounded-lg border border-white/15 bg-[#0A0F1C] px-2 py-1 text-xs text-cyan"
+                    >
+                      <option value="pending">Pending</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="submitted">Submitted</option>
+                      <option value="completed">Completed</option>
+                      <option value="needs_revision">Needs Revision</option>
+                    </select>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Revoke Certificate Modal */}
+      {revokeCert && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => setRevokeCert(null)}
+            className="fixed inset-0 bg-black/80"
+          />
+          <form
+            onSubmit={handleRevokeSubmit}
+            className="relative z-10 w-full max-w-md space-y-4 rounded-2xl border border-white/15 bg-[#0A0F1C] p-6"
+          >
+            <h3 className="text-lg font-bold text-white">
+              Revoke {revokeCert.certificateId}
+            </h3>
+            <textarea
+              required
+              minLength={10}
+              rows={3}
+              placeholder="Mandatory reason for revocation (min 10 chars)..."
+              value={revokeReason}
+              onChange={(e) => setRevokeReason(e.target.value)}
+              className={inputCls}
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRevokeCert(null)}
+                className="rounded-lg border border-white/15 px-4 py-2 text-xs text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white"
+              >
+                Confirm Revocation
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Update Enquiry Modal */}
+      {editEnquiry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => setEditEnquiry(null)}
+            className="fixed inset-0 bg-black/80"
+          />
+          <form
+            onSubmit={handleUpdateEnquiry}
+            className="relative z-10 w-full max-w-md space-y-4 rounded-2xl border border-white/15 bg-[#0A0F1C] p-6"
+          >
+            <h3 className="text-lg font-bold text-white">
+              Enquiry {editEnquiry.enquiryRefId}
+            </h3>
+            <select
+              value={enquiryForm.status}
+              onChange={(e) =>
+                setEnquiryForm((p) => ({ ...p, status: e.target.value }))
+              }
+              className={inputCls}
+            >
+              <option value="new">New</option>
+              <option value="in_progress">In Progress</option>
+              <option value="replied">Replied</option>
+              <option value="closed">Closed</option>
+            </select>
+            <textarea
+              rows={3}
+              placeholder="Internal remarks..."
+              value={enquiryForm.adminRemarks}
+              onChange={(e) =>
+                setEnquiryForm((p) => ({ ...p, adminRemarks: e.target.value }))
+              }
+              className={inputCls}
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditEnquiry(null)}
+                className="rounded-lg border border-white/15 px-4 py-2 text-xs text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-electric px-4 py-2 text-xs font-semibold text-white"
+              >
+                Save
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </PortalShell>
+  );
+}

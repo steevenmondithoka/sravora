@@ -1,0 +1,86 @@
+import mongoose from "mongoose";
+
+const platformSettingSchema = new mongoose.Schema(
+  {
+    key: {
+      type: String,
+      default: "default",
+      unique: true,
+    },
+    companyName: {
+      type: String,
+      trim: true,
+      default: "SRAVORA Technologies",
+    },
+    supportEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: "hello@sravora.com",
+    },
+    supportPhone: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    address: {
+      type: String,
+      trim: true,
+      default: "Hyderabad, Telangana, India",
+    },
+    publicDomain: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    paymentScannerUrl: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    paymentScannerPublicId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    paymentUpiId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    paymentAccountName: {
+      type: String,
+      trim: true,
+      default: "SRAVORA Technologies",
+    },
+    paymentBankDetails: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 1000,
+    },
+    allowInternshipApplications: {
+      type: Boolean,
+      default: true,
+    },
+    allowContactEnquiries: {
+      type: Boolean,
+      default: true,
+    },
+    maintenanceMode: {
+      type: Boolean,
+      default: false,
+    },
+    updatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+  },
+  { timestamps: true },
+);
+
+export const PlatformSetting = mongoose.model(
+  "PlatformSetting",
+  platformSettingSchema,
+);
