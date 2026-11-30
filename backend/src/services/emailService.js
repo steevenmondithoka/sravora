@@ -1,5 +1,12 @@
-import { transporter, isSmtpConfigured } from "../config/mail.js";
+import { Resend } from "resend";
 import { env } from "../config/env.js";
+
+const resend = process.env.RESEND_API_KEY
+  ? new Resend(process.env.RESEND_API_KEY)
+  : null;
+
+const EMAIL_FROM =
+  process.env.EMAIL_FROM || "SRAVORA Technologies <onboarding@resend.dev>";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -12,8 +19,10 @@ function escapeHtml(value) {
 
 function formatDate(value) {
   if (!value) return "";
+
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "";
+
   return d.toLocaleDateString("en-IN", {
     year: "numeric",
     month: "short",
@@ -26,14 +35,18 @@ function wrapTemplate(title, bodyHtml) {
     <div style="background:#05070C;color:#FFFFFF;font-family:Arial,sans-serif;padding:32px 16px;">
       <div style="max-width:600px;margin:0 auto;background:#0C1220;border:1px solid #1E293B;border-radius:16px;overflow:hidden;">
         <div style="padding:24px 28px;border-bottom:1px solid #1E293B;background:linear-gradient(90deg,#0C1220,#111B33);">
-          <span style="font-size:18px;font-weight:800;letter-spacing:0.5px;color:#FFFFFF;">SRAVORA <span style="color:#00AFC4;">Technologies</span></span>
+          <span style="font-size:18px;font-weight:800;letter-spacing:0.5px;color:#FFFFFF;">
+            SRAVORA <span style="color:#00AFC4;">Technologies</span>
+          </span>
         </div>
+
         <div style="padding:28px;">
           <h1 style="margin:0 0 16px;font-size:20px;color:#FFFFFF;">${title}</h1>
           <div style="font-size:14px;line-height:1.65;color:#CBD5E1;">
             ${bodyHtml}
           </div>
         </div>
+
         <div style="padding:16px 28px;border-top:1px solid #1E293B;font-size:12px;color:#64748B;">
           SRAVORA Technologies · Ideas. Engineered. Delivered.
         </div>
@@ -42,29 +55,64 @@ function wrapTemplate(title, bodyHtml) {
   `;
 }
 
+// ==========================================
+// CENTRAL EMAIL SENDER - RESEND API
+// ==========================================
+
 export async function sendEmail({ to, subject, html, text = "", replyTo }) {
-  if (!isSmtpConfigured || !transporter) {
-    console.warn(`[Email] SMTP not configured. Skipped "${subject}" to ${to}`);
-    return { sent: false, reason: "SMTP credentials are not configured" };
+  if (!resend) {
+    console.error("[Email] RESEND_API_KEY is not configured");
+
+    return {
+      sent: false,
+      reason: "Resend API key is not configured",
+    };
   }
 
-  const fromAddress = env.smtp.from || env.smtp.user;
-
   try {
-    const info = await transporter.sendMail({
-      from: `"${env.smtp.fromName}" <${fromAddress}>`,
+    const { data, error } = await resend.emails.send({
+      from: EMAIL_FROM,
       to,
       ...(replyTo ? { replyTo } : {}),
       subject,
-      text,
       html,
+      text,
     });
-    return { sent: true, messageId: info.messageId };
+
+    if (error) {
+      console.error(
+        `[Email] Resend failed for "${subject}" to ${to}:`,
+        error.message,
+      );
+
+      return {
+        sent: false,
+        reason: error.message,
+      };
+    }
+
+    console.log(`[Email] Sent successfully: "${subject}" to ${to}`);
+
+    return {
+      sent: true,
+      messageId: data?.id,
+    };
   } catch (err) {
-    console.error(`[Email] Failed to send "${subject}" to ${to}:`, err.message);
-    return { sent: false, reason: err.message };
+    console.error(
+      `[Email] Resend error for "${subject}" to ${to}:`,
+      err.message,
+    );
+
+    return {
+      sent: false,
+      reason: err.message,
+    };
   }
 }
+
+// ==========================================
+// LOGIN OTP EMAIL
+// ==========================================
 
 export async function sendLoginOtpEmail(user, otp, ttlMinutes = 10) {
   const safeName = escapeHtml(user.fullName);
@@ -75,13 +123,17 @@ export async function sendLoginOtpEmail(user, otp, ttlMinutes = 10) {
     `
       <p>Hello ${safeName},</p>
       <p>Use the 6-digit One-Time Password (OTP) below to complete your sign-in to the SRAVORA Technologies portal:</p>
+
       <div style="margin:24px 0;padding:18px;background:#05070C;border:1px solid #334155;border-radius:12px;text-align:center;">
         <span style="display:inline-block;font-size:32px;font-weight:800;letter-spacing:8px;color:#00AFC4;font-family:monospace;">
           ${safeOtp}
         </span>
       </div>
+
       <p>This code expires in <strong>${ttlMinutes} minutes</strong>.</p>
-      <p style="font-size:12px;color:#94A3B8;">If you did not attempt to sign in, someone may have entered your password—please change your password immediately and do not share this OTP with anyone.</p>
+      <p style="font-size:12px;color:#94A3B8;">
+        If you did not attempt to sign in, someone may have entered your password. Please change your password immediately and do not share this OTP with anyone.
+      </p>
     `,
   );
 
@@ -93,6 +145,10 @@ export async function sendLoginOtpEmail(user, otp, ttlMinutes = 10) {
   });
 }
 
+// ==========================================
+// PASSWORD RESET EMAIL
+// ==========================================
+
 export async function sendPasswordResetEmail(user, resetUrl) {
   const safeName = escapeHtml(user.fullName);
   const safeUrl = escapeHtml(resetUrl);
@@ -102,12 +158,17 @@ export async function sendPasswordResetEmail(user, resetUrl) {
     `
       <p>Hello ${safeName},</p>
       <p>We received a request to reset the password for your SRAVORA Technologies account.</p>
+
       <p style="margin:24px 0;">
         <a href="${safeUrl}" style="display:inline-block;background:#526BFF;color:#FFFFFF;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">
           Reset Password
         </a>
       </p>
-      <p style="font-size:12px;color:#94A3B8;word-break:break-all;">Or copy and paste this link in your browser:<br/>${safeUrl}</p>
+
+      <p style="font-size:12px;color:#94A3B8;word-break:break-all;">
+        Or copy and paste this link in your browser:<br/>${safeUrl}
+      </p>
+
       <p>This link expires in <strong>15 minutes</strong>. If you did not request this change, you can safely ignore this email.</p>
     `,
   );
@@ -120,6 +181,10 @@ export async function sendPasswordResetEmail(user, resetUrl) {
   });
 }
 
+// ==========================================
+// EMAIL VERIFICATION
+// ==========================================
+
 export async function sendVerificationEmail(user, verifyUrl) {
   const safeName = escapeHtml(user.fullName);
   const safeUrl = escapeHtml(verifyUrl);
@@ -129,11 +194,13 @@ export async function sendVerificationEmail(user, verifyUrl) {
     `
       <p>Hello ${safeName},</p>
       <p>Please verify your email address for your SRAVORA Technologies account.</p>
+
       <p style="margin:24px 0;">
         <a href="${safeUrl}" style="display:inline-block;background:#00AFC4;color:#05070C;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">
           Verify Email
         </a>
       </p>
+
       <p>This verification link expires in 24 hours.</p>
     `,
   );
@@ -145,6 +212,10 @@ export async function sendVerificationEmail(user, verifyUrl) {
     text: `Verify your SRAVORA Technologies email: ${verifyUrl}`,
   });
 }
+
+// ==========================================
+// INTERNSHIP APPLICATION RECEIVED
+// ==========================================
 
 export async function sendApplicationReceivedEmail(application) {
   const safeName = escapeHtml(application.applicantName);
@@ -169,8 +240,13 @@ export async function sendApplicationReceivedEmail(application) {
   });
 }
 
+// ==========================================
+// INTERNSHIP APPLICATION STATUS
+// ==========================================
+
 export async function sendApplicationStatusEmail(application) {
   const isAccepted = application.applicationStatus === "Accepted";
+
   const title = isAccepted
     ? "Congratulations! Internship Application Accepted"
     : "Update on Your Internship Application";
@@ -178,6 +254,7 @@ export async function sendApplicationStatusEmail(application) {
   const safeName = escapeHtml(application.applicantName);
   const safeRef = escapeHtml(application.applicationRefId);
   const safeDomain = escapeHtml(application.preferredDomain);
+
   const safeRemarks = application.adminRemarks
     ? escapeHtml(application.adminRemarks)
     : "";
@@ -204,6 +281,10 @@ export async function sendApplicationStatusEmail(application) {
   });
 }
 
+// ==========================================
+// STUDENT ENROLLMENT EMAIL
+// ==========================================
+
 export async function sendStudentEnrollmentEmail(
   student,
   loginUrl,
@@ -217,6 +298,7 @@ export async function sendStudentEnrollmentEmail(
   const safePassword = escapeHtml(temporaryPassword);
   const safeMentor = escapeHtml(mentorName);
   const safeLoginUrl = escapeHtml(loginUrl);
+
   const startStr = formatDate(student.startDate);
   const endStr = formatDate(student.endDate);
 
@@ -237,6 +319,7 @@ export async function sendStudentEnrollmentEmail(
     `
       <p>Hello ${safeName},</p>
       <p>Congratulations! You have been <strong>successfully enrolled</strong> in the <strong>${safeProgramme}</strong> internship &amp; training programme at SRAVORA Technologies.</p>
+
       <div style="margin:18px 0;padding:16px 18px;background:#05070C;border:1px solid #1E293B;border-radius:10px;">
         <p style="margin:0 0 8px;font-weight:700;color:#FFFFFF;">Enrollment Details</p>
         <p style="margin:4px 0;"><strong>Student ID:</strong> ${safeStudentId}</p>
@@ -246,8 +329,11 @@ export async function sendStudentEnrollmentEmail(
         ${startStr ? `<p style="margin:4px 0;"><strong>Start Date:</strong> ${escapeHtml(startStr)}</p>` : ""}
         ${endStr ? `<p style="margin:4px 0;"><strong>End Date:</strong> ${escapeHtml(endStr)}</p>` : ""}
       </div>
+
       ${credentialsBlock}
+
       <p>From your Student Portal, you can track milestones, submit tasks, view mentor feedback, and download your official certificate upon completion.</p>
+
       <p style="margin:24px 0;">
         <a href="${safeLoginUrl}" style="display:inline-block;background:#00AFC4;color:#05070C;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">
           Open Student Portal
@@ -282,10 +368,15 @@ export async function sendStudentEnrollmentEmail(
   });
 }
 
+// ==========================================
+// CAREER APPLICATION STATUS
+// ==========================================
+
 export async function sendCareerApplicationStatusEmail(application) {
   const safeName = escapeHtml(application.applicantName);
   const safeRole = escapeHtml(application.role);
   const safeRef = escapeHtml(application.applicationRefId);
+
   const safeRemarks = application.adminRemarks
     ? escapeHtml(application.adminRemarks)
     : "";
@@ -298,6 +389,7 @@ export async function sendCareerApplicationStatusEmail(application) {
   if (application.status === "Hired") {
     title = `Congratulations! Selected for ${safeRole}`;
     subject = `Congratulations! Selected for ${application.role} (${application.applicationRefId}) — SRAVORA Technologies`;
+
     bodyHtml = `
       <p>Hello ${safeName},</p>
       <p><strong>Congratulations!</strong> We are delighted to inform you that your application has been accepted and you have been selected for the full-time <strong>${safeRole}</strong> role at SRAVORA Technologies.</p>
@@ -306,19 +398,23 @@ export async function sendCareerApplicationStatusEmail(application) {
       <p>Our HR &amp; leadership team will reach out shortly with your formal offer letter, onboarding schedule, and next steps.</p>
       <p>Welcome to SRAVORA Technologies!</p>
     `;
+
     plainText = `Congratulations ${application.applicantName}! You have been selected for the full-time ${application.role} role at SRAVORA Technologies (Ref: ${application.applicationRefId}). Our team will reach out shortly with offer and onboarding details.`;
   } else if (application.status === "Shortlisted") {
     title = `You Have Been Shortlisted — ${safeRole}`;
     subject = `Application Shortlisted (${application.applicationRefId}) — ${application.role}`;
+
     bodyHtml = `
       <p>Hello ${safeName},</p>
       <p>Good news! Your application (<strong>${safeRef}</strong>) for the <strong>${safeRole}</strong> role at SRAVORA Technologies has been <strong>shortlisted</strong>.</p>
       ${safeRemarks ? `<p><strong>Remarks:</strong> ${safeRemarks}</p>` : ""}
       <p>Our hiring team will contact you shortly to schedule the next round of discussions.</p>
     `;
+
     plainText = `Hello ${application.applicantName}, your application (${application.applicationRefId}) for ${application.role} has been shortlisted. Our team will contact you soon.`;
   } else {
     title = `Update on Your Application — ${safeRole}`;
+
     bodyHtml = `
       <p>Hello ${safeName},</p>
       <p>Thank you for applying for the <strong>${safeRole}</strong> position at SRAVORA Technologies (<strong>${safeRef}</strong>).</p>
@@ -326,6 +422,7 @@ export async function sendCareerApplicationStatusEmail(application) {
       ${safeRemarks ? `<p><strong>Remarks:</strong> ${safeRemarks}</p>` : ""}
       <p>We appreciate your interest in SRAVORA Technologies and wish you the very best.</p>
     `;
+
     plainText = `Hello ${application.applicantName}, your career application (${application.applicationRefId}) for ${application.role} status is now: ${application.status}.`;
   }
 
@@ -336,6 +433,10 @@ export async function sendCareerApplicationStatusEmail(application) {
     text: plainText,
   });
 }
+
+// ==========================================
+// CERTIFICATE ISSUED
+// ==========================================
 
 export async function sendCertificateIssuedEmail(student, certificate) {
   const safeName = escapeHtml(student.fullName);
@@ -351,11 +452,13 @@ export async function sendCertificateIssuedEmail(student, certificate) {
       <p>Your official completion certificate for <strong>${safeTitle}</strong> has been issued by SRAVORA Technologies.</p>
       <p><strong>Certificate ID:</strong> ${safeCertId}</p>
       <p><strong>Domain:</strong> ${safeDomain}</p>
+
       <p style="margin:24px 0;">
         <a href="${safeUrl}" style="display:inline-block;background:#526BFF;color:#FFFFFF;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">
           Verify Certificate
         </a>
       </p>
+
       <p>You can also download the official PDF from your Student Dashboard.</p>
     `,
   );
@@ -367,6 +470,10 @@ export async function sendCertificateIssuedEmail(student, certificate) {
     text: `Your certificate ${certificate.certificateId} has been issued. Verify at: ${certificate.verificationUrl}`,
   });
 }
+
+// ==========================================
+// CERTIFICATE REVOKED
+// ==========================================
 
 export async function sendCertificateRevokedEmail(student, certificate) {
   const html = wrapTemplate(
@@ -387,6 +494,10 @@ export async function sendCertificateRevokedEmail(student, certificate) {
   });
 }
 
+// ==========================================
+// CONTACT ENQUIRY EMAILS
+// ==========================================
+
 export async function sendContactEnquiryEmails(enquiry) {
   const adminHtml = wrapTemplate(
     `New Website Enquiry (${escapeHtml(enquiry.enquiryRefId)})`,
@@ -396,7 +507,9 @@ export async function sendContactEnquiryEmails(enquiry) {
       <p><strong>Phone:</strong> ${escapeHtml(enquiry.phone || "Not provided")}</p>
       <p><strong>Service:</strong> ${escapeHtml(enquiry.service)}</p>
       <p><strong>Message:</strong></p>
-      <p style="white-space:pre-line;background:#05070C;padding:14px;border-radius:8px;border:1px solid #1E293B;">${escapeHtml(enquiry.message)}</p>
+      <p style="white-space:pre-line;background:#05070C;padding:14px;border-radius:8px;border:1px solid #1E293B;">
+        ${escapeHtml(enquiry.message)}
+      </p>
     `,
   );
 
@@ -418,6 +531,7 @@ export async function sendContactEnquiryEmails(enquiry) {
       html: adminHtml,
       text: `New enquiry from ${enquiry.name} (${enquiry.email}) for ${enquiry.service}: ${enquiry.message}`,
     }),
+
     sendEmail({
       to: enquiry.email,
       subject: `Enquiry Received (${enquiry.enquiryRefId}) — SRAVORA Technologies`,
