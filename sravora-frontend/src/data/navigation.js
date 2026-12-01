@@ -14,7 +14,7 @@ export const legalLinks = [
 ];
 // Placeholders: replace before launch.
 export const company = {
-  email: "hello@sravora.com",
+  email: "hello@sravoratechnologies.com",
   phone: "+91 7893834064",
   address: "Hyderabad, Telangana, India",
 };

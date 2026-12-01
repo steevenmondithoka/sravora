@@ -1302,7 +1302,7 @@ export default function InternshipSection() {
                             <span>
                               Bank scanner not configured yet. Contact{" "}
                               {siteSettings?.supportEmail ||
-                                "hello@sravora.com"}
+                                "hello@sravoratechnologies.com"}
                             </span>
                           </div>
                         )}

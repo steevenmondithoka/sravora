@@ -16,7 +16,7 @@ const platformSettingSchema = new mongoose.Schema(
       type: String,
       trim: true,
       lowercase: true,
-      default: "hello@sravora.com",
+      default: "hello@sravoratechnologies.com",
     },
     supportPhone: {
       type: String,

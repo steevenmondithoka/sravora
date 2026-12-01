@@ -77,6 +77,6 @@ export const env = {
       process.env.EMAIL_USER ||
       "",
     fromName: process.env.SMTP_FROM_NAME || "SRAVORA Technologies",
-    adminEmail: process.env.ADMIN_EMAIL || "hello@sravora.com",
+    adminEmail: process.env.ADMIN_EMAIL || "hello@sravoratechnologies.com",
   },
 };

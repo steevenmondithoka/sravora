@@ -23,7 +23,7 @@ function bullets(lines) {
 }
 
 const UNKNOWN =
-  "I don't have a reliable answer to that in my current SRAVORA information, and I don't want to guess. Please contact hello@sravora.com or use /contact so the team can confirm.";
+  "I don't have a reliable answer to that in my current SRAVORA information, and I don't want to guess. Please contact hello@sravoratechnologies.com or use /contact so the team can confirm.";
 
 export function fallbackReply(messages = [], user = null) {
   const latest = String(messages.at(-1)?.content || "").trim();
@@ -99,7 +99,7 @@ export function fallbackReply(messages = [], user = null) {
     );
     return contact.length
       ? `${bullets(contact)}\n\nYou can also send the team a message at /contact.`
-      : "You can reach us at hello@sravora.com or through /contact.";
+      : "You can reach us at hello@sravoratechnologies.com or through /contact.";
   }
 
   if (mentionsInternship) {
@@ -184,7 +184,7 @@ export function fallbackReply(messages = [], user = null) {
       q,
     )
   ) {
-    return "Project pricing and timelines depend on scope. A project starts with a discovery conversation followed by a written scope and proposal. Please share your requirements via /contact or hello@sravora.com.";
+    return "Project pricing and timelines depend on scope. A project starts with a discovery conversation followed by a written scope and proposal. Please share your requirements via /contact or hello@sravoratechnologies.com.";
   }
 
   if (/\b(portfolio|projects|previous work|your work|case studies)\b/.test(q)) {

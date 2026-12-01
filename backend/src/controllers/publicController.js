@@ -61,7 +61,7 @@ export const getPublicSiteSettings = asyncHandler(async (_req, res) => {
 
   const settings = settingsDoc || {
     companyName: "SRAVORA Technologies",
-    supportEmail: "hello@sravora.com",
+    supportEmail: "hello@sravoratechnologies.com",
     paymentScannerUrl: "",
     paymentUpiId: "",
     paymentAccountName: "SRAVORA Technologies",

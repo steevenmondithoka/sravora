@@ -761,7 +761,7 @@ export default function ChatWidget({ mode = "public" }) {
               <div className="mt-1.5 flex items-center justify-between px-1 text-[10px] text-white/35">
                 <span>
                   Sravs can make mistakes. For quotes, contact
-                  hello@sravora.com.
+                  hello@sravoratechnologies.com.
                 </span>
                 {input.length > 750 && (
                   <span className="tabular-nums text-white/50">
