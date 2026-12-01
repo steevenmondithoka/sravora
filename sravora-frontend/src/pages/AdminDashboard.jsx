@@ -18,6 +18,7 @@ import {
   X,
   Plus,
   Trash2,
+  Pencil,
 } from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -172,6 +173,18 @@ export default function AdminDashboard() {
     assignedMentor: "",
     feeAmount: "",
     feeNote: "Fee details will be shared before enrollment",
+  });
+
+  // Edit Internship Programme
+  const [editProgramme, setEditProgramme] = useState(null);
+  const [editProgrammeForm, setEditProgrammeForm] = useState({
+    title: "",
+    domain: "",
+    description: "",
+    duration: "",
+    trainingFormat: "Online",
+    feeAmount: "",
+    feeNote: "",
   });
 
   const [newEmployee, setNewEmployee] = useState({
@@ -692,6 +705,48 @@ export default function AdminDashboard() {
         method: "PATCH",
         body: { isActive: !prog.isActive },
       });
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to update programme.");
+    }
+  };
+
+  const openEditProgramme = (prog) => {
+    setEditProgramme(prog);
+    setEditProgrammeForm({
+      title: prog.title || "",
+      domain: prog.domain || "",
+      description: prog.description || "",
+      duration: prog.duration || "",
+      trainingFormat: prog.trainingFormat || "Online",
+      feeAmount: prog.programmeFee?.amount ?? "",
+      feeNote: prog.programmeFee?.feeNote || "",
+    });
+  };
+
+  const handleEditProgrammeSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest(`/internships/${editProgramme._id}`, {
+        method: "PATCH",
+        body: {
+          title: editProgrammeForm.title,
+          domain: editProgrammeForm.domain,
+          description: editProgrammeForm.description,
+          duration: editProgrammeForm.duration,
+          trainingFormat: editProgrammeForm.trainingFormat,
+          programmeFee: {
+            amount:
+              editProgrammeForm.feeAmount !== ""
+                ? Number(editProgrammeForm.feeAmount)
+                : null,
+            currency: editProgramme.programmeFee?.currency || "INR",
+            feeNote: editProgrammeForm.feeNote,
+          },
+        },
+      });
+      setEditProgramme(null);
+      flash("Internship programme updated.");
       loadTabData();
     } catch (err) {
       alert(err.userMessage || "Failed to update programme.");
@@ -1672,6 +1727,14 @@ export default function AdminDashboard() {
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
+                          onClick={() => openEditProgramme(prog)}
+                          className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
+                          title="Edit internship programme"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleToggleProgramme(prog)}
                           className={`rounded-lg px-3 py-1 text-xs font-semibold ${
                             prog.isActive
@@ -2615,6 +2678,160 @@ export default function AdminDashboard() {
                 className="rounded-lg bg-cyan px-4 py-2 text-xs font-bold text-[#05070C]"
               >
                 Confirm &amp; Create Student Dashboard
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Internship Programme Modal */}
+      {editProgramme && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => setEditProgramme(null)}
+            className="fixed inset-0 bg-black/80"
+          />
+          <form
+            onSubmit={handleEditProgrammeSubmit}
+            className="relative z-10 max-h-[90dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl border border-white/15 bg-[#0A0F1C] p-6"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-white">Edit Programme</h3>
+              <button
+                type="button"
+                onClick={() => setEditProgramme(null)}
+                className="text-white/60 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div>
+              <label className="text-xs text-white/75">Title</label>
+              <input
+                required
+                value={editProgrammeForm.title}
+                onChange={(e) =>
+                  setEditProgrammeForm((p) => ({
+                    ...p,
+                    title: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-xs text-white/75">Domain</label>
+                <input
+                  required
+                  value={editProgrammeForm.domain}
+                  onChange={(e) =>
+                    setEditProgrammeForm((p) => ({
+                      ...p,
+                      domain: e.target.value,
+                    }))
+                  }
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="text-xs text-white/75">Duration</label>
+                <input
+                  value={editProgrammeForm.duration}
+                  onChange={(e) =>
+                    setEditProgrammeForm((p) => ({
+                      ...p,
+                      duration: e.target.value,
+                    }))
+                  }
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-xs text-white/75">Format</label>
+                <select
+                  value={editProgrammeForm.trainingFormat}
+                  onChange={(e) =>
+                    setEditProgrammeForm((p) => ({
+                      ...p,
+                      trainingFormat: e.target.value,
+                    }))
+                  }
+                  className={inputCls}
+                >
+                  <option value="Online">Online</option>
+                  <option value="Offline">Offline</option>
+                  <option value="Hybrid">Hybrid</option>
+                  <option value="To be announced">To be announced</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-white/75">
+                  Fee Amount (INR)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editProgrammeForm.feeAmount}
+                  onChange={(e) =>
+                    setEditProgrammeForm((p) => ({
+                      ...p,
+                      feeAmount: e.target.value,
+                    }))
+                  }
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs text-white/75">Fee Note</label>
+              <input
+                value={editProgrammeForm.feeNote}
+                onChange={(e) =>
+                  setEditProgrammeForm((p) => ({
+                    ...p,
+                    feeNote: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs text-white/75">Description</label>
+              <textarea
+                required
+                rows={4}
+                value={editProgrammeForm.description}
+                onChange={(e) =>
+                  setEditProgrammeForm((p) => ({
+                    ...p,
+                    description: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditProgramme(null)}
+                className="rounded-lg border border-white/15 px-4 py-2 text-xs text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-electric px-4 py-2 text-xs font-semibold text-white"
+              >
+                Save Changes
               </button>
             </div>
           </form>
