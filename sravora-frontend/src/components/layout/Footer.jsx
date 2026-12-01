@@ -4,6 +4,49 @@ import { navLinks, legalLinks, company } from "../../data/navigation.js";
 import { services } from "../../data/services.js";
 import sravoraLogo from "../../utils/sravora_technologies_full_transparent.png";
 
+const socialLinks = [
+  {
+    name: "LinkedIn",
+    href: company.linkedin,
+    icon: (
+      <svg
+        className="h-4 w-4"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+        <rect width="4" height="12" x="2" y="9" />
+        <circle cx="4" cy="4" r="2" />
+      </svg>
+    ),
+  },
+  {
+    name: "Instagram",
+    href: company.instagram,
+    icon: (
+      <svg
+        className="h-4 w-4"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+        <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+      </svg>
+    ),
+  },
+].filter((social) => Boolean(social.href));
+
 export default function Footer() {
   return (
     <footer className="border-t border-white/10 bg-[#030508] text-white">
@@ -43,6 +86,23 @@ export default function Footer() {
               Web applications, mobile apps, e-commerce platforms, and
               AI-powered software engineering.
             </p>
+
+            {socialLinks.length > 0 && (
+              <div className="mt-6 flex items-center gap-3">
+                {socialLinks.map((social) => (
+                  <a
+                    key={social.name}
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`SRAVORA Technologies on ${social.name}`}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-cyan/50 hover:bg-white/[0.08] hover:text-white"
+                  >
+                    {social.icon}
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           <nav aria-label="Footer navigation">
