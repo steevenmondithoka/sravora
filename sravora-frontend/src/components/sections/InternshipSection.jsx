@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, animate, motion, useInView } from "framer-motion";
+import { useRef } from "react";
 import {
   Globe,
   Layout,
@@ -33,6 +34,24 @@ import * as internshipData from "../../data/internships.js";
 import { apiRequest } from "../../services/apiClient.js";
 import Reveal from "../ui/Reveal.jsx";
 import Button from "../ui/Button.jsx";
+
+function CountUp({ value }) {
+  const ref = useRef(null);
+  const inView = useInView(ref, { once: true });
+  const [shown, setShown] = useState(0);
+
+  useEffect(() => {
+    if (!inView) return undefined;
+    const controls = animate(0, value, {
+      duration: 1.2,
+      ease: "easeOut",
+      onUpdate: (v) => setShown(Math.round(v)),
+    });
+    return () => controls.stop();
+  }, [inView, value]);
+
+  return <span ref={ref}>{shown}</span>;
+}
 
 const fallbackBenefits = [
   "Hands-on project experience",
@@ -406,12 +425,12 @@ export default function InternshipSection() {
   const stats = [
     {
       icon: Layers,
-      value: loadingProgrammes ? "…" : String(liveProgrammes.length),
+      value: loadingProgrammes ? "…" : liveProgrammes.length,
       label: "Open programmes",
     },
     {
       icon: Code2,
-      value: loadingProgrammes ? "…" : String(uniqueDomains.size),
+      value: loadingProgrammes ? "…" : uniqueDomains.size,
       label: "Domains to choose from",
     },
     {
@@ -455,11 +474,11 @@ export default function InternshipSection() {
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-32 top-24 h-96 w-96 rounded-full bg-electric/15 blur-[130px]"
+        className="aurora pointer-events-none absolute -right-32 top-24 h-96 w-96 rounded-full bg-electric/25 blur-[130px]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-32 bottom-16 h-80 w-80 rounded-full bg-cyan/10 blur-[120px]"
+        className="aurora pointer-events-none absolute -left-32 bottom-16 h-80 w-80 rounded-full bg-cyan/20 blur-[120px]"
       />
 
       <div className="container-x relative">
@@ -471,7 +490,7 @@ export default function InternshipSection() {
             </p>
             <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-[2.6rem] lg:leading-[1.12]">
               Launch Your Tech Career With{" "}
-              <span className="text-gradient">SRAVORA</span>
+              <span className="text-shimmer">SRAVORA</span>
             </h2>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-white/75 sm:text-lg">
               Gain practical experience, develop industry-relevant skills, and
@@ -484,9 +503,13 @@ export default function InternshipSection() {
               type="button"
               disabled={liveProgrammes.length === 0}
               onClick={() => openModal(liveProgrammes[0] || null, 0)}
-              className="group w-full shadow-lg shadow-electric/25 disabled:opacity-50 sm:w-auto"
+              className="group relative w-full overflow-hidden shadow-lg shadow-electric/40 disabled:opacity-50 sm:w-auto"
             >
-              <span>Apply for Internship</span>
+              <span
+                aria-hidden="true"
+                className="shimmer-sweep absolute inset-0"
+              />
+              <span className="relative">Apply for Internship</span>
               <ArrowRight
                 className="h-4 w-4 transition-transform group-hover:translate-x-1"
                 aria-hidden="true"
@@ -500,11 +523,17 @@ export default function InternshipSection() {
             {stats.map(({ icon: StatIcon, value, label }) => (
               <li
                 key={label}
-                className="list-none rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm sm:p-5"
+                className="glow-card list-none rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm transition duration-300 hover:-translate-y-1 sm:p-5"
               >
-                <StatIcon className="h-5 w-5 text-cyan" aria-hidden="true" />
-                <p className="mt-3 text-xl font-extrabold text-white sm:text-2xl">
-                  {value}
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-electric/30 to-cyan/20 text-cyan">
+                  <StatIcon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <p className="mt-3 text-2xl font-extrabold text-white sm:text-3xl">
+                  {typeof value === "number" ? (
+                    <CountUp value={value} />
+                  ) : (
+                    value
+                  )}
                 </p>
                 <p className="mt-0.5 text-xs text-white/55">{label}</p>
               </li>
@@ -521,7 +550,11 @@ export default function InternshipSection() {
               {journey.map(({ icon: StepIcon, title, text }, i) => (
                 <li key={title} className="relative list-none">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-electric to-cyan text-white shadow-glow">
+                    <span
+                      className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-electric to-cyan text-white shadow-glow ${
+                        i % 2 ? "float-slower" : "float-slow"
+                      }`}
+                    >
                       <StepIcon className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <span className="font-mono text-xs font-bold text-white/40">
@@ -539,6 +572,24 @@ export default function InternshipSection() {
             </ol>
           </div>
         </Reveal>
+
+        {uniqueDomains.size > 0 && (
+          <div className="marquee mt-10" aria-hidden="true">
+            <div className="marquee-track">
+              {[
+                ...uniqueDomains,
+                ...uniqueDomains,
+                ...uniqueDomains,
+                ...uniqueDomains,
+              ].map((d, i) => (
+                <span key={`${d}-${i}`} className="tech-chip">
+                  <Sparkles className="h-3.5 w-3.5 text-cyan" />
+                  {d}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="mt-14">
           <Reveal>
@@ -573,7 +624,7 @@ export default function InternshipSection() {
                       <button
                         type="button"
                         onClick={() => openModal(prog, 0)}
-                        className="group relative flex h-full w-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0A0F1C] text-left transition duration-300 hover:-translate-y-1.5 hover:border-electric/60 hover:shadow-glow focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan"
+                        className="glow-card group relative flex h-full w-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0A0F1C] text-left transition duration-300 hover:-translate-y-1.5 hover:border-electric/60 hover:shadow-glow focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan"
                       >
                         <div className="relative aspect-[4/5] w-full overflow-hidden bg-gradient-to-br from-electric/35 via-[#0A0F1C] to-cyan/25">
                           {prog.posterUrl ? (

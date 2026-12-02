@@ -15,6 +15,7 @@ import {
   Award,
   LayoutDashboard,
   Sparkles,
+  Code2,
   FileText,
   MessageSquare,
   BadgeCheck,
@@ -214,6 +215,42 @@ export default function Careers() {
         </ul>
       </PageHeader>
 
+      <div className="border-b border-white/10 bg-[#05070C] py-5">
+        <p className="mb-3 text-center text-[11px] font-bold uppercase tracking-[0.25em] text-white/40">
+          What we build with
+        </p>
+        <div className="marquee" aria-hidden="true">
+          <div className="marquee-track">
+            {[
+              "React",
+              "Node.js",
+              "Express",
+              "MongoDB",
+              "Tailwind CSS",
+              "REST APIs",
+              "Git & GitHub",
+              "UI / UX",
+            ]
+              .concat([
+                "React",
+                "Node.js",
+                "Express",
+                "MongoDB",
+                "Tailwind CSS",
+                "REST APIs",
+                "Git & GitHub",
+                "UI / UX",
+              ])
+              .map((t, i) => (
+                <span key={`${t}-${i}`} className="tech-chip">
+                  <Code2 className="h-3.5 w-3.5 text-cyan" />
+                  {t}
+                </span>
+              ))}
+          </div>
+        </div>
+      </div>
+
       <section className="relative overflow-hidden border-b border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18] py-14 sm:py-20">
         <div
           aria-hidden="true"
@@ -221,14 +258,20 @@ export default function Careers() {
         />
         <div className="container-x relative">
           <Reveal>
-            <div className="grid gap-8 overflow-hidden rounded-3xl border border-electric/30 bg-gradient-to-br from-electric/20 via-[#0A0F1C] to-cyan/15 p-6 sm:p-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+            <div className="relative grid gap-8 overflow-hidden rounded-3xl border border-electric/30 bg-gradient-to-br from-electric/25 via-[#0A0F1C] to-cyan/20 p-6 sm:p-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+              <div
+                aria-hidden="true"
+                className="aurora pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-cyan/25 blur-[90px]"
+              />
               <div>
                 <p className="inline-flex items-center gap-2 rounded-full border border-cyan/30 bg-cyan/10 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.2em] text-cyan">
                   <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Students &amp; Freshers</span>
                 </p>
                 <h2 className="mt-4 text-2xl font-extrabold text-white sm:text-4xl">
-                  Start your career with real projects, not just theory.
+                  Start your career with{" "}
+                  <span className="text-shimmer">real projects</span>, not just
+                  theory.
                 </h2>
                 <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/70 sm:text-base">
                   Join our internship programme to learn with a mentor, work on
@@ -249,7 +292,7 @@ export default function Careers() {
                   </Button>
                 </div>
               </div>
-              <ul className="grid grid-cols-2 gap-3">
+              <ul className="relative grid grid-cols-2 gap-3">
                 {[
                   [
                     Users,
@@ -263,16 +306,19 @@ export default function Careers() {
                     "Tasks and milestones in your dashboard",
                   ],
                   [Award, "Certificate", "Issued on successful completion"],
-                ].map(([PerkIcon, t, d]) => (
+                ].map(([PerkIcon, t, d], i) => (
                   <li
                     key={t}
-                    className="list-none rounded-2xl border border-white/10 bg-[#05070C]/70 p-4 transition duration-300 hover:-translate-y-1 hover:border-cyan/40"
+                    className="glow-card list-none rounded-2xl border border-white/10 bg-[#05070C]/70 p-4 backdrop-blur transition duration-300 hover:-translate-y-1"
                   >
-                    <PerkIcon
-                      className="h-5 w-5 text-cyan"
-                      aria-hidden="true"
-                    />
-                    <p className="mt-2 text-sm font-bold text-white">{t}</p>
+                    <span
+                      className={`inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-electric/30 to-cyan/20 text-cyan ${
+                        i % 2 ? "float-slower" : "float-slow"
+                      }`}
+                    >
+                      <PerkIcon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <p className="mt-3 text-sm font-bold text-white">{t}</p>
                     <p className="mt-0.5 text-xs leading-relaxed text-white/55">
                       {d}
                     </p>
@@ -391,7 +437,7 @@ export default function Careers() {
                 return (
                   <div
                     key={o._id}
-                    className={`overflow-hidden rounded-3xl border bg-[#090E1A] transition duration-300 ${
+                    className={`glow-card overflow-hidden rounded-3xl border bg-[#090E1A] transition duration-300 ${
                       isOpen
                         ? "border-electric/50 shadow-glow"
                         : "border-white/10 hover:border-white/25"
@@ -554,7 +600,7 @@ export default function Careers() {
               ],
             ].map(([StepIcon, t, d], i) => (
               <Reveal key={t} delay={i * 0.06}>
-                <li className="h-full list-none rounded-2xl border border-white/10 bg-white/[0.025] p-6 transition duration-300 hover:-translate-y-1 hover:border-electric/50">
+                <li className="glow-card h-full list-none rounded-2xl border border-white/10 bg-white/[0.025] p-6 transition duration-300 hover:-translate-y-1">
                   <div className="flex items-center justify-between">
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#05070C] text-cyan">
                       <StepIcon className="h-5 w-5" aria-hidden="true" />
