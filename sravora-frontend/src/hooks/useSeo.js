@@ -13,8 +13,8 @@ function setMeta(attr, key, content) {
 export default function useSeo(title, description) {
   useEffect(() => {
     const fullTitle = title
-      ? `${title} | SRAVORA Technologies`
-      : "SRAVORA Technologies";
+      ? `${title} | Sravora Technologies`
+      : "Sravora Technologies";
     const desc = description || DEFAULT_DESC;
     const url = window.location.origin + window.location.pathname;
     document.title = fullTitle;
@@ -23,7 +23,7 @@ export default function useSeo(title, description) {
     setMeta("property", "og:description", desc);
     setMeta("property", "og:type", "website");
     setMeta("property", "og:url", url);
-    setMeta("property", "og:site_name", "SRAVORA Technologies");
+    setMeta("property", "og:site_name", "Sravora Technologies");
     let c = document.querySelector('link[rel="canonical"]');
     if (!c) {
       c = document.createElement("link");
