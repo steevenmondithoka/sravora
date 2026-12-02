@@ -5,7 +5,6 @@ import {
   Briefcase,
   GraduationCap,
   ArrowRight,
-  ChevronDown,
   MapPin,
   Clock,
   Loader2,
@@ -14,14 +13,13 @@ import {
   Rocket,
   Award,
   LayoutDashboard,
-  Sparkles,
-  Code2,
   FileText,
+  Sparkles,
   MessageSquare,
   BadgeCheck,
+  Check,
 } from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
-import PageHeader from "../components/ui/PageHeader.jsx";
 import Reveal from "../components/ui/Reveal.jsx";
 import FormShell from "../components/forms/FormShell.jsx";
 import Button from "../components/ui/Button.jsx";
@@ -53,6 +51,32 @@ const schema = z.object({
     .max(3000, "Please keep it under 3000 characters."),
 });
 
+const hiringSteps = [
+  [
+    FileText,
+    "Apply online",
+    "Send your details and a resume or portfolio link.",
+  ],
+  [Sparkles, "Profile review", "Our team reviews your skills and experience."],
+  [
+    MessageSquare,
+    "Conversation",
+    "If there is a fit, we get in touch to talk.",
+  ],
+  [
+    BadgeCheck,
+    "Decision",
+    "You hear back about the outcome of your application.",
+  ],
+];
+
+const studentPerks = [
+  [Users, "Mentor guidance"],
+  [Rocket, "Real project work"],
+  [LayoutDashboard, "Progress tracking"],
+  [Award, "Completion certificate"],
+];
+
 export default function Careers() {
   useSeo(
     "Careers",
@@ -61,10 +85,31 @@ export default function Careers() {
 
   const [openings, setOpenings] = useState([]);
   const [loadingOpenings, setLoadingOpenings] = useState(true);
-  const [expandedId, setExpandedId] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [typeFilter, setTypeFilter] = useState("All");
   const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [selectedRole, setSelectedRole] = useState("general");
-  const [typeFilter, setTypeFilter] = useState("All");
+
+  useEffect(() => {
+    let active = true;
+    setLoadingOpenings(true);
+    apiRequest("/careers/openings/public")
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res.data?.openings) ? res.data.openings : [];
+        setOpenings(list);
+        if (list[0]?._id) setSelectedId(list[0]._id);
+      })
+      .catch(() => {
+        if (active) setOpenings([]);
+      })
+      .finally(() => {
+        if (active) setLoadingOpenings(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const openingTypes = useMemo(
     () => ["All", ...new Set(openings.map((o) => o.type).filter(Boolean))],
@@ -77,29 +122,10 @@ export default function Careers() {
         : openings.filter((o) => o.type === typeFilter),
     [openings, typeFilter],
   );
-
-  useEffect(() => {
-    let active = true;
-    setLoadingOpenings(true);
-    apiRequest("/careers/openings/public")
-      .then((res) => {
-        if (!active) return;
-        const list = Array.isArray(res.data?.openings) ? res.data.openings : [];
-        setOpenings(list);
-        if (list[0]?._id) {
-          setExpandedId(list[0]._id);
-        }
-      })
-      .catch(() => {
-        if (active) setOpenings([]);
-      })
-      .finally(() => {
-        if (active) setLoadingOpenings(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const selectedOpening =
+    visibleOpenings.find((o) => o._id === selectedId) ||
+    visibleOpenings[0] ||
+    null;
 
   const fields = useMemo(
     () => [
@@ -169,246 +195,271 @@ export default function Careers() {
   const activeRoleTitle =
     selectedRole === "general" ? "General Full-Time Role" : selectedRole;
 
+  const values = about?.values || [];
+
   return (
     <div className="bg-[#05070C] text-white">
-      <PageHeader
-        title="Build software that matters, with people who care."
-        text="Join a focused engineering studio where clear thinking, craftsmanship, and ownership come first."
-        crumbs={[{ label: "Careers" }]}
-      >
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Button
-            type="button"
-            onClick={() => scrollToSection("full-time-roles")}
-            className="group"
-          >
-            <Briefcase className="h-4 w-4" aria-hidden="true" />
-            <span>Full-Time Roles</span>
-            <ArrowRight
-              className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-              aria-hidden="true"
-            />
-          </Button>
-          <Button
-            type="button"
-            variant="onDark"
-            onClick={() => scrollToSection("internships")}
-          >
-            <GraduationCap className="h-4 w-4 text-cyan" aria-hidden="true" />
-            <span>Internship Program</span>
-          </Button>
-        </div>
-        <ul className="mt-6 flex flex-wrap gap-2 text-xs font-semibold text-white/75">
-          <li className="list-none rounded-full border border-white/15 bg-white/[0.05] px-3 py-1">
-            {loadingOpenings
-              ? "Checking openings…"
-              : `${openings.length} full-time ${
-                  openings.length === 1 ? "opening" : "openings"
-                }`}
-          </li>
-          <li className="list-none rounded-full border border-white/15 bg-white/[0.05] px-3 py-1">
-            Internships for students &amp; freshers
-          </li>
-          <li className="list-none rounded-full border border-white/15 bg-white/[0.05] px-3 py-1">
-            Mentor-guided, project-based
-          </li>
-        </ul>
-      </PageHeader>
-
-      <div className="border-b border-white/10 bg-[#05070C] py-5">
-        <p className="mb-3 text-center text-[11px] font-bold uppercase tracking-[0.25em] text-white/40">
-          What we build with
-        </p>
-        <div className="marquee" aria-hidden="true">
-          <div className="marquee-track">
-            {[
-              "React",
-              "Node.js",
-              "Express",
-              "MongoDB",
-              "Tailwind CSS",
-              "REST APIs",
-              "Git & GitHub",
-              "UI / UX",
-            ]
-              .concat([
-                "React",
-                "Node.js",
-                "Express",
-                "MongoDB",
-                "Tailwind CSS",
-                "REST APIs",
-                "Git & GitHub",
-                "UI / UX",
-              ])
-              .map((t, i) => (
-                <span key={`${t}-${i}`} className="tech-chip">
-                  <Code2 className="h-3.5 w-3.5 text-cyan" />
-                  {t}
-                </span>
-              ))}
-          </div>
-        </div>
-      </div>
-
-      <section className="relative overflow-hidden border-b border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18] py-14 sm:py-20">
+      {/* ───────── Hero ───────── */}
+      <section className="relative overflow-hidden border-b border-white/10 bg-[#04060A]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-electric/15 blur-[110px]"
+          className="absolute inset-0 opacity-[0.05]"
+          style={{
+            backgroundImage:
+              "linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)",
+            backgroundSize: "56px 56px",
+          }}
         />
-        <div className="container-x relative">
-          <Reveal>
-            <div className="relative grid gap-8 overflow-hidden rounded-3xl border border-electric/30 bg-gradient-to-br from-electric/25 via-[#0A0F1C] to-cyan/20 p-6 sm:p-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
-              <div
-                aria-hidden="true"
-                className="aurora pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-cyan/25 blur-[90px]"
-              />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-electric/25 blur-[120px]"
+        />
+
+        <div className="container-x relative grid gap-12 py-16 sm:py-24 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <p className="inline-flex items-center gap-2 rounded-full border border-cyan/30 bg-cyan/10 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+              <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Careers at SRAVORA</span>
+            </p>
+            <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
+              Build software that matters,{" "}
+              <span className="text-gradient">with people who care.</span>
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-white/70 sm:text-lg">
+              Join a focused engineering studio where clear thinking,
+              craftsmanship and ownership come first. Whether you are
+              experienced or just starting out, there is a place to grow.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button
+                type="button"
+                onClick={() => scrollToSection("full-time-roles")}
+                className="group"
+              >
+                <span>See open roles</span>
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Button>
+              <Button
+                type="button"
+                variant="onDark"
+                onClick={() => scrollToSection("internships")}
+              >
+                <GraduationCap
+                  className="h-4 w-4 text-cyan"
+                  aria-hidden="true"
+                />
+                <span>Internships for students</span>
+              </Button>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.6,
+              delay: 0.12,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="rounded-3xl border border-white/10 bg-[#0A0F1C]/90 p-6 shadow-2xl shadow-black/50 backdrop-blur sm:p-7"
+          >
+            <div className="flex items-end justify-between gap-4 border-b border-white/10 pb-5">
               <div>
-                <p className="inline-flex items-center gap-2 rounded-full border border-cyan/30 bg-cyan/10 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.2em] text-cyan">
-                  <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Students &amp; Freshers</span>
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/45">
+                  Hiring now
                 </p>
-                <h2 className="mt-4 text-2xl font-extrabold text-white sm:text-4xl">
-                  Start your career with{" "}
-                  <span className="text-shimmer">real projects</span>, not just
-                  theory.
-                </h2>
-                <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/70 sm:text-base">
-                  Join our internship programme to learn with a mentor, work on
-                  guided tasks and earn a certificate you can add to your
-                  resume.
+                <p className="mt-1 text-5xl font-extrabold text-white">
+                  {loadingOpenings ? "…" : openings.length}
                 </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <Button
-                    type="button"
-                    onClick={() => scrollToSection("internships")}
-                    className="group"
-                  >
-                    <span>Explore internships</span>
-                    <ArrowRight
-                      className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </Button>
-                </div>
+                <p className="text-sm text-white/55">
+                  {openings.length === 1 ? "open position" : "open positions"}
+                </p>
               </div>
-              <ul className="relative grid grid-cols-2 gap-3">
-                {[
-                  [
-                    Users,
-                    "Mentor guidance",
-                    "A mentor is assigned to your programme",
-                  ],
-                  [Rocket, "Real project work", "Practical tasks, not slides"],
-                  [
-                    LayoutDashboard,
-                    "Track progress",
-                    "Tasks and milestones in your dashboard",
-                  ],
-                  [Award, "Certificate", "Issued on successful completion"],
-                ].map(([PerkIcon, t, d], i) => (
-                  <li
-                    key={t}
-                    className="glow-card list-none rounded-2xl border border-white/10 bg-[#05070C]/70 p-4 backdrop-blur transition duration-300 hover:-translate-y-1"
-                  >
-                    <span
-                      className={`inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-electric/30 to-cyan/20 text-cyan ${
-                        i % 2 ? "float-slower" : "float-slow"
-                      }`}
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-electric to-cyan text-white">
+                <Briefcase className="h-6 w-6" aria-hidden="true" />
+              </span>
+            </div>
+
+            {openings.length > 0 ? (
+              <ul className="mt-4 space-y-2">
+                {openings.slice(0, 3).map((o) => (
+                  <li key={o._id} className="list-none">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTypeFilter("All");
+                        setSelectedId(o._id);
+                        scrollToSection("full-time-roles");
+                      }}
+                      className="group flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left transition hover:border-electric/50 hover:bg-white/[0.06]"
                     >
-                      <PerkIcon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <p className="mt-3 text-sm font-bold text-white">{t}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-white/55">
-                      {d}
-                    </p>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-bold text-white">
+                          {o.title}
+                        </span>
+                        <span className="block truncate text-xs text-white/50">
+                          {o.type} · {o.location}
+                        </span>
+                      </span>
+                      <ArrowRight
+                        className="h-4 w-4 shrink-0 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-cyan"
+                        aria-hidden="true"
+                      />
+                    </button>
                   </li>
                 ))}
               </ul>
-            </div>
-          </Reveal>
+            ) : (
+              !loadingOpenings && (
+                <p className="mt-4 text-sm leading-relaxed text-white/60">
+                  No open roles at the moment, but we always welcome a general
+                  application.
+                </p>
+              )
+            )}
+
+            <button
+              type="button"
+              onClick={() => openRoleModal("general")}
+              className="mt-5 text-sm font-semibold text-cyan transition hover:text-white"
+            >
+              Send a general application →
+            </button>
+          </motion.div>
         </div>
       </section>
 
-      <section className="section bg-gradient-to-b from-[#05070C] via-[#080D18] to-[#05070C]">
+      {/* ───────── Two paths ───────── */}
+      <section className="border-b border-white/10 bg-[#05070C] py-14 sm:py-20">
         <div className="container-x">
           <Reveal className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
-              Culture
+              Choose your path
             </p>
             <h2 className="mt-2 text-3xl font-extrabold text-white sm:text-4xl">
-              How we work
+              Two ways to join us
             </h2>
           </Reveal>
 
-          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {about.values.map(([t, d], i) => (
-              <Reveal key={t} delay={i * 0.06}>
-                <li className="h-full list-none rounded-2xl border border-white/10 bg-white/[0.025] p-6 transition duration-300 hover:-translate-y-1 hover:border-electric/50 hover:bg-white/[0.04]">
-                  <span className="font-mono text-xs font-bold text-cyan">
-                    0{i + 1}
-                  </span>
-                  <h3 className="mt-3 text-lg font-bold text-white">{t}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-white/60">
-                    {d}
-                  </p>
-                </li>
-              </Reveal>
-            ))}
-          </ul>
+          <div className="mt-10 grid gap-5 lg:grid-cols-2">
+            <Reveal>
+              <div className="flex h-full flex-col rounded-3xl border border-white/10 bg-gradient-to-br from-[#0C1426] to-[#090D16] p-7 sm:p-9">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-electric/15 text-electric">
+                  <Briefcase className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <h3 className="mt-5 text-2xl font-extrabold text-white">
+                  Full-time roles
+                </h3>
+                <p className="mt-2 flex-1 text-sm leading-relaxed text-white/65 sm:text-base">
+                  For developers and designers who want to own real work in a
+                  small, focused team.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("full-time-roles")}
+                  className="group mt-6 inline-flex items-center gap-2 self-start text-sm font-bold text-white"
+                >
+                  <span>View open roles</span>
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </Reveal>
+
+            <Reveal delay={0.08}>
+              <div className="relative flex h-full flex-col overflow-hidden rounded-3xl border border-electric/40 bg-gradient-to-br from-electric/25 via-[#0A1128] to-cyan/20 p-7 sm:p-9">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#05070C]">
+                  <GraduationCap className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <h3 className="mt-5 text-2xl font-extrabold text-white">
+                  Internship programme
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-white/75 sm:text-base">
+                  A paid, mentor-guided programme for students and freshers to
+                  build real projects and earn a certificate.
+                </p>
+                <ul className="mt-5 grid flex-1 grid-cols-2 gap-x-4 gap-y-2.5">
+                  {studentPerks.map(([PerkIcon, label]) => (
+                    <li
+                      key={label}
+                      className="flex list-none items-center gap-2 text-sm text-white/85"
+                    >
+                      <PerkIcon
+                        className="h-4 w-4 shrink-0 text-cyan"
+                        aria-hidden="true"
+                      />
+                      <span>{label}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("internships")}
+                  className="group mt-6 inline-flex items-center gap-2 self-start rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05070C] transition hover:bg-cyan"
+                >
+                  <span>Explore internships</span>
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </Reveal>
+          </div>
         </div>
       </section>
 
+      {/* ───────── Open roles: list + detail ───────── */}
       <section
         id="full-time-roles"
-        className="section scroll-mt-20 border-t border-white/10 bg-[#05070C]"
+        className="scroll-mt-20 border-b border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18] py-14 sm:py-20"
       >
-        <div className="container-x max-w-4xl">
+        <div className="container-x">
           <Reveal>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-cyan">
-                  <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Full-Time Positions</span>
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+                  Full-time positions
                 </p>
-                <h2 className="mt-3 text-3xl font-extrabold text-white sm:text-4xl">
+                <h2 className="mt-2 text-3xl font-extrabold text-white sm:text-4xl">
                   Current openings
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={() => openRoleModal("general")}
-                className="text-sm font-semibold text-cyan transition hover:text-white"
-              >
-                Send general application →
-              </button>
+              {openingTypes.length > 2 && (
+                <div
+                  role="tablist"
+                  aria-label="Filter openings by type"
+                  className="flex flex-wrap gap-2"
+                >
+                  {openingTypes.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      role="tab"
+                      aria-selected={typeFilter === t}
+                      onClick={() => setTypeFilter(t)}
+                      className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+                        typeFilter === t
+                          ? "border-electric bg-electric text-white"
+                          : "border-white/15 text-white/65 hover:border-white/35 hover:text-white"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </Reveal>
-
-          {openingTypes.length > 2 && (
-            <div
-              role="tablist"
-              aria-label="Filter openings by type"
-              className="mt-8 flex flex-wrap gap-2"
-            >
-              {openingTypes.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  role="tab"
-                  aria-selected={typeFilter === t}
-                  onClick={() => setTypeFilter(t)}
-                  className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
-                    typeFilter === t
-                      ? "border-electric bg-electric text-white"
-                      : "border-white/15 text-white/65 hover:border-white/35 hover:text-white"
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          )}
 
           {loadingOpenings ? (
             <div className="mt-10 flex items-center gap-3 text-sm text-white/60">
@@ -431,142 +482,194 @@ export default function Careers() {
               </Button>
             </div>
           ) : (
-            <div className="mt-8 space-y-4">
-              {visibleOpenings.map((o) => {
-                const isOpen = expandedId === o._id;
-                return (
-                  <div
-                    key={o._id}
-                    className={`glow-card overflow-hidden rounded-3xl border bg-[#090E1A] transition duration-300 ${
-                      isOpen
-                        ? "border-electric/50 shadow-glow"
-                        : "border-white/10 hover:border-white/25"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() => setExpandedId(isOpen ? "" : o._id)}
-                      className="flex w-full items-center justify-between gap-4 p-6 text-left sm:px-8"
-                    >
-                      <div className="flex min-w-0 items-start gap-4">
-                        <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-electric to-cyan text-white sm:flex">
-                          <Briefcase className="h-5 w-5" aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0">
-                          <h3 className="text-lg font-bold text-white sm:text-xl">
-                            {o.title}
-                          </h3>
-                          <div className="mt-2 flex flex-wrap items-center gap-4 text-xs font-medium text-white/55 sm:text-sm">
-                            <span className="inline-flex items-center gap-1.5">
-                              <Clock
-                                className="h-3.5 w-3.5 text-cyan"
-                                aria-hidden="true"
-                              />
-                              {o.type}
-                            </span>
-                            <span className="inline-flex items-center gap-1.5">
-                              <MapPin
-                                className="h-3.5 w-3.5 text-cyan"
-                                aria-hidden="true"
-                              />
-                              {o.location}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] transition-transform duration-300 ${
-                          isOpen
-                            ? "rotate-180 border-cyan/40 text-cyan"
-                            : "text-white/60"
+            <div className="mt-10 grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
+              <ul className="space-y-2.5 lg:max-h-[34rem] lg:overflow-y-auto lg:pr-1">
+                {visibleOpenings.map((o) => {
+                  const active = selectedOpening?._id === o._id;
+                  return (
+                    <li key={o._id} className="list-none">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(o._id)}
+                        aria-current={active}
+                        className={`flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition duration-200 ${
+                          active
+                            ? "border-electric bg-electric/10"
+                            : "border-white/10 bg-white/[0.025] hover:border-white/25 hover:bg-white/[0.05]"
                         }`}
                       >
-                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                    </button>
-
-                    <AnimatePresence initial={false}>
-                      {isOpen && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{
-                            duration: 0.25,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                          className="overflow-hidden"
+                        <span
+                          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                            active
+                              ? "bg-gradient-to-br from-electric to-cyan text-white"
+                              : "bg-[#05070C] text-cyan"
+                          }`}
                         >
-                          <div className="border-t border-white/[0.06] px-6 pb-7 pt-5 sm:px-8">
-                            <p className="text-sm leading-relaxed text-white/70 sm:text-base">
-                              {o.summary}
-                            </p>
+                          <Briefcase className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-bold text-white">
+                            {o.title}
+                          </span>
+                          <span className="mt-0.5 block truncate text-xs text-white/55">
+                            {o.type} · {o.location}
+                          </span>
+                        </span>
+                        <ArrowRight
+                          className={`h-4 w-4 shrink-0 transition ${
+                            active ? "text-cyan" : "text-white/25"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
 
-                            <div className="mt-6 grid gap-6 sm:grid-cols-2">
-                              {o.responsibilities?.length > 0 && (
-                                <div>
-                                  <h4 className="text-xs font-bold uppercase tracking-widest text-cyan">
-                                    Responsibilities
-                                  </h4>
-                                  <ul className="mt-3 space-y-2 text-sm text-white/75">
-                                    {o.responsibilities.map((r) => (
-                                      <li key={r} className="flex gap-2">
-                                        <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-cyan" />
-                                        <span>{r}</span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              )}
+              <div className="lg:sticky lg:top-24 lg:self-start">
+                <AnimatePresence mode="wait">
+                  {selectedOpening && (
+                    <motion.article
+                      key={selectedOpening._id}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.22 }}
+                      className="rounded-3xl border border-white/10 bg-[#0A0F1C] p-6 sm:p-8"
+                    >
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan/30 bg-cyan/10 px-3 py-1 text-cyan">
+                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                          {selectedOpening.type}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-white/75">
+                          <MapPin
+                            className="h-3.5 w-3.5 text-cyan"
+                            aria-hidden="true"
+                          />
+                          {selectedOpening.location}
+                        </span>
+                      </div>
 
-                              {o.requirements?.length > 0 && (
-                                <div>
-                                  <h4 className="text-xs font-bold uppercase tracking-widest text-cyan">
-                                    Requirements
-                                  </h4>
-                                  <ul className="mt-3 space-y-2 text-sm text-white/75">
-                                    {o.requirements.map((r) => (
-                                      <li key={r} className="flex gap-2">
-                                        <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-electric" />
-                                        <span>{r}</span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              )}
-                            </div>
+                      <h3 className="mt-4 text-2xl font-extrabold text-white sm:text-3xl">
+                        {selectedOpening.title}
+                      </h3>
+                      <p className="mt-3 text-sm leading-relaxed text-white/70 sm:text-base">
+                        {selectedOpening.summary}
+                      </p>
 
-                            <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] pt-5">
-                              <span className="text-xs text-white/45">
-                                {o.type} · {o.location}
-                              </span>
-                              <Button
-                                type="button"
-                                onClick={() => openRoleModal(o.title)}
-                                className="group"
-                              >
-                                <span>Apply for {o.title}</span>
-                                <ArrowRight
-                                  className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                                  aria-hidden="true"
-                                />
-                              </Button>
-                            </div>
+                      <div className="mt-7 grid gap-7 sm:grid-cols-2">
+                        {selectedOpening.responsibilities?.length > 0 && (
+                          <div>
+                            <h4 className="text-xs font-bold uppercase tracking-widest text-cyan">
+                              What you will do
+                            </h4>
+                            <ul className="mt-3 space-y-2.5 text-sm text-white/75">
+                              {selectedOpening.responsibilities.map((r) => (
+                                <li key={r} className="flex gap-2.5">
+                                  <Check
+                                    className="mt-0.5 h-4 w-4 shrink-0 text-cyan"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{r}</span>
+                                </li>
+                              ))}
+                            </ul>
                           </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                );
-              })}
+                        )}
+                        {selectedOpening.requirements?.length > 0 && (
+                          <div>
+                            <h4 className="text-xs font-bold uppercase tracking-widest text-electric">
+                              What we look for
+                            </h4>
+                            <ul className="mt-3 space-y-2.5 text-sm text-white/75">
+                              {selectedOpening.requirements.map((r) => (
+                                <li key={r} className="flex gap-2.5">
+                                  <Check
+                                    className="mt-0.5 h-4 w-4 shrink-0 text-electric"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{r}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6">
+                        <p className="text-xs text-white/45">
+                          Not sure it fits? You can still send a general
+                          application.
+                        </p>
+                        <Button
+                          type="button"
+                          onClick={() => openRoleModal(selectedOpening.title)}
+                          className="group"
+                        >
+                          <span>Apply for this role</span>
+                          <ArrowRight
+                            className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      </div>
+                    </motion.article>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
           )}
         </div>
       </section>
 
-      <section className="section border-t border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18]">
+      {/* ───────── How we work (bento) ───────── */}
+      {values.length > 0 && (
+        <section className="border-b border-white/10 bg-[#05070C] py-14 sm:py-20">
+          <div className="container-x">
+            <Reveal className="max-w-2xl">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+                Culture
+              </p>
+              <h2 className="mt-2 text-3xl font-extrabold text-white sm:text-4xl">
+                How we work
+              </h2>
+            </Reveal>
+
+            <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {values.map(([t, d], i) => (
+                <Reveal
+                  key={t}
+                  delay={i * 0.05}
+                  className={i === 0 ? "lg:col-span-2" : ""}
+                >
+                  <li
+                    className={`h-full list-none rounded-3xl border p-7 transition duration-300 hover:-translate-y-1 ${
+                      i === 0
+                        ? "border-electric/40 bg-gradient-to-br from-electric/20 via-[#0A1128] to-[#090D16]"
+                        : "border-white/10 bg-white/[0.025] hover:border-white/25"
+                    }`}
+                  >
+                    <span className="font-mono text-xs font-bold text-cyan">
+                      0{i + 1}
+                    </span>
+                    <h3 className="mt-3 text-xl font-extrabold text-white">
+                      {t}
+                    </h3>
+                    <p className="mt-2 max-w-md text-sm leading-relaxed text-white/65">
+                      {d}
+                    </p>
+                  </li>
+                </Reveal>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {/* ───────── Hiring process ───────── */}
+      <section className="border-b border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18] py-14 sm:py-20">
         <div className="container-x">
           <Reveal className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
@@ -576,40 +679,22 @@ export default function Careers() {
               How applying works
             </h2>
           </Reveal>
-          <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              [
-                FileText,
-                "Apply online",
-                "Send your details and a resume or portfolio link.",
-              ],
-              [
-                Sparkles,
-                "Profile review",
-                "Our team reviews your skills and experience.",
-              ],
-              [
-                MessageSquare,
-                "Conversation",
-                "We get in touch if there is a fit to talk further.",
-              ],
-              [
-                BadgeCheck,
-                "Decision",
-                "You hear back about the outcome of your application.",
-              ],
-            ].map(([StepIcon, t, d], i) => (
+
+          <ol className="relative mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+            <div
+              aria-hidden="true"
+              className="absolute left-0 right-0 top-6 hidden h-px bg-gradient-to-r from-electric/60 via-cyan/40 to-transparent lg:block"
+            />
+            {hiringSteps.map(([StepIcon, t, d], i) => (
               <Reveal key={t} delay={i * 0.06}>
-                <li className="glow-card h-full list-none rounded-2xl border border-white/10 bg-white/[0.025] p-6 transition duration-300 hover:-translate-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#05070C] text-cyan">
-                      <StepIcon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="font-mono text-xs font-bold text-white/35">
-                      0{i + 1}
-                    </span>
-                  </div>
-                  <h3 className="mt-4 text-base font-bold text-white">{t}</h3>
+                <li className="relative list-none">
+                  <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-full border border-electric/50 bg-[#0A0F1C] text-cyan">
+                    <StepIcon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <p className="mt-4 font-mono text-xs font-bold text-white/40">
+                    STEP 0{i + 1}
+                  </p>
+                  <h3 className="mt-1 text-lg font-bold text-white">{t}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-white/60">
                     {d}
                   </p>
@@ -621,6 +706,36 @@ export default function Careers() {
       </section>
 
       <InternshipSection />
+
+      {/* ───────── Closing CTA ───────── */}
+      <section className="bg-[#05070C] py-14 sm:py-20">
+        <div className="container-x">
+          <Reveal>
+            <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-white/10 bg-gradient-to-r from-[#0C1426] via-[#0A1128] to-[#0A1A24] p-8 sm:flex-row sm:items-center sm:p-12">
+              <div className="max-w-xl">
+                <h2 className="text-2xl font-extrabold text-white sm:text-3xl">
+                  Don&apos;t see the right role?
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-white/65 sm:text-base">
+                  Tell us about yourself and what you want to work on. We read
+                  every application.
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => openRoleModal("general")}
+                className="group shrink-0"
+              >
+                <span>Send general application</span>
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Button>
+            </div>
+          </Reveal>
+        </div>
+      </section>
 
       <AnimatePresence>
         {applyModalOpen && (
