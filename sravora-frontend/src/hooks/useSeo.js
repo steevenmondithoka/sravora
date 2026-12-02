@@ -16,7 +16,7 @@ export default function useSeo(title, description) {
       ? `${title} | Sravora Technologies`
       : "Sravora Technologies";
     const desc = description || DEFAULT_DESC;
-    const url = window.location.origin + window.location.pathname;
+    const url = "https://sravoratechnologies.com" + window.location.pathname;
     document.title = fullTitle;
     setMeta("name", "description", desc);
     setMeta("property", "og:title", fullTitle);
