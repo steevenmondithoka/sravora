@@ -491,8 +491,19 @@ export default function InternshipSection() {
                       <button
                         type="button"
                         onClick={() => openModal(prog, 0)}
-                        className="group flex h-full w-full flex-col rounded-2xl border border-white/10 bg-white/[0.025] p-6 text-left transition duration-300 hover:-translate-y-1 hover:border-electric/60 hover:bg-white/[0.05] hover:shadow-glow"
+                        className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.025] p-6 text-left transition duration-300 hover:-translate-y-1 hover:border-electric/60 hover:bg-white/[0.05] hover:shadow-glow"
                       >
+                        {prog.posterUrl && (
+                          <div className="-mx-6 -mt-6 mb-5 aspect-[4/5] w-[calc(100%+3rem)] overflow-hidden bg-[#05070C]">
+                            <img
+                              src={prog.posterUrl}
+                              alt={`${prog.title} poster`}
+                              loading="lazy"
+                              decoding="async"
+                              className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                            />
+                          </div>
+                        )}
                         <div className="flex w-full items-center justify-between">
                           <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#05070C] text-cyan transition-colors group-hover:border-electric/50 group-hover:bg-electric group-hover:text-white">
                             <Icon className="h-5 w-5" aria-hidden="true" />
@@ -816,6 +827,16 @@ export default function InternshipSection() {
                           </option>
                         ))}
                       </select>
+                    </div>
+                  )}
+
+                  {selectedProgramme.posterUrl && (
+                    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#05070C]">
+                      <img
+                        src={selectedProgramme.posterUrl}
+                        alt={`${selectedProgramme.title} poster`}
+                        className="mx-auto max-h-[28rem] w-auto max-w-full object-contain"
+                      />
                     </div>
                   )}
 

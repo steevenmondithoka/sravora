@@ -1,3 +1,4 @@
+import path from "path";
 import mongoose from "mongoose";
 import { Internship } from "../models/Internship.js";
 import { User } from "../models/User.js";
@@ -7,6 +8,10 @@ import { sendSuccess } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { parsePagination, buildPaginationMeta } from "../utils/pagination.js";
 import { recordAudit } from "../services/auditService.js";
+import {
+  uploadBufferToCloudinary,
+  deleteFromCloudinary,
+} from "../services/uploadService.js";
 
 async function validateMentorIfProvided(mentorId) {
   if (!mentorId) return null;
@@ -23,7 +28,7 @@ async function validateMentorIfProvided(mentorId) {
 export const listPublicInternships = asyncHandler(async (_req, res) => {
   const internships = await Internship.find({ isActive: true })
     .select(
-      "title domain description duration programmeFee trainingFormat eligibility learningObjectives",
+      "title domain description duration programmeFee trainingFormat eligibility learningObjectives posterUrl",
     )
     .sort({ createdAt: -1 });
 
@@ -61,9 +66,15 @@ export const createInternship = asyncHandler(async (req, res) => {
 });
 
 export const deleteInternship = asyncHandler(async (req, res) => {
-  const internship = await Internship.findByIdAndDelete(req.params.id);
+  const internship = await Internship.findByIdAndDelete(req.params.id).select(
+    "+posterPublicId",
+  );
   if (!internship) {
     throw new ApiError(404, "Internship programme not found.");
+  }
+
+  if (internship.posterPublicId) {
+    await deleteFromCloudinary(internship.posterPublicId, "image", "upload");
   }
 
   const StudentProfile = mongoose.models.StudentProfile;
@@ -226,4 +237,80 @@ export const updateInternship = asyncHandler(async (req, res) => {
   });
 
   return sendSuccess(res, 200, "Internship updated", { internship });
+});
+
+export const uploadInternshipPoster = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    throw new ApiError(
+      400,
+      "Please select a poster image (PNG, JPG, JPEG, or WEBP).",
+    );
+  }
+
+  const internship = await Internship.findById(req.params.id).select(
+    "+posterPublicId",
+  );
+  if (!internship) {
+    throw new ApiError(404, "Internship programme not found.");
+  }
+
+  const ext = path.extname(req.file.originalname || "").toLowerCase();
+  const uploaded = await uploadBufferToCloudinary(req.file.buffer, {
+    folder: "sravora/internship-posters",
+    resourceType: "image",
+    accessType: "upload",
+    publicIdPrefix: `poster-${String(internship._id).slice(-6)}`,
+    extension: ext,
+  });
+
+  const previousPublicId = internship.posterPublicId;
+  internship.posterUrl = uploaded.url;
+  internship.posterPublicId = uploaded.publicId;
+  internship.updatedBy = req.user._id;
+  await internship.save();
+
+  if (previousPublicId && previousPublicId !== uploaded.publicId) {
+    await deleteFromCloudinary(previousPublicId, "image", "upload");
+  }
+
+  await recordAudit({
+    actor: req.user,
+    action: "INTERNSHIP_POSTER_UPDATED",
+    targetType: "Internship",
+    targetId: internship._id,
+    details: { title: internship.title },
+    req,
+  });
+
+  await internship.populate("assignedMentor", "fullName email role");
+  return sendSuccess(res, 200, "Internship poster uploaded", { internship });
+});
+
+export const removeInternshipPoster = asyncHandler(async (req, res) => {
+  const internship = await Internship.findById(req.params.id).select(
+    "+posterPublicId",
+  );
+  if (!internship) {
+    throw new ApiError(404, "Internship programme not found.");
+  }
+
+  if (internship.posterPublicId) {
+    await deleteFromCloudinary(internship.posterPublicId, "image", "upload");
+  }
+  internship.posterUrl = "";
+  internship.posterPublicId = "";
+  internship.updatedBy = req.user._id;
+  await internship.save();
+
+  await recordAudit({
+    actor: req.user,
+    action: "INTERNSHIP_POSTER_REMOVED",
+    targetType: "Internship",
+    targetId: internship._id,
+    details: { title: internship.title },
+    req,
+  });
+
+  await internship.populate("assignedMentor", "fullName email role");
+  return sendSuccess(res, 200, "Internship poster removed", { internship });
 });

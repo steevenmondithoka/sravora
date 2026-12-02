@@ -19,6 +19,7 @@ import {
   Plus,
   Trash2,
   Pencil,
+  Image as ImageIcon,
 } from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -41,6 +42,96 @@ const toQuery = (filters, limit = 20) => {
   const s = params.toString();
   return s ? `?${s}` : "";
 };
+
+const POSTER_MAX_BYTES = 5 * 1024 * 1024;
+
+const validatePosterFile = (file) => {
+  if (!/\.(png|jpe?g|webp)$/i.test(file.name)) {
+    return "Poster must be a PNG, JPG, JPEG or WEBP image.";
+  }
+  if (file.size > POSTER_MAX_BYTES) {
+    return "Poster image must be 5 MB or smaller.";
+  }
+  return "";
+};
+
+// Poster picker: shows the existing poster or a preview of the chosen file.
+function PosterPicker({
+  file,
+  existingUrl,
+  onPick,
+  onClear,
+  onRemoveExisting,
+}) {
+  const [previewUrl, setPreviewUrl] = useState("");
+
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl("");
+      return undefined;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const shown = previewUrl || existingUrl;
+
+  return (
+    <div>
+      <label className="text-xs text-white/75">
+        Programme Poster (PNG, JPG or WEBP, max 5 MB)
+      </label>
+      <div className="mt-1 flex items-start gap-3">
+        <div className="flex h-28 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-[#05070C]">
+          {shown ? (
+            <img
+              src={shown}
+              alt="Programme poster preview"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <ImageIcon className="h-6 w-6 text-white/30" />
+          )}
+        </div>
+        <div className="space-y-2">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/5">
+            <ImageIcon className="h-3.5 w-3.5 text-cyan" />
+            <span>{shown ? "Change poster" : "Upload poster"}</span>
+            <input
+              type="file"
+              accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) onPick(f);
+              }}
+            />
+          </label>
+          {file && (
+            <button
+              type="button"
+              onClick={onClear}
+              className="block text-xs text-white/60 hover:text-white"
+            >
+              Discard selected image
+            </button>
+          )}
+          {!file && existingUrl && onRemoveExisting && (
+            <button
+              type="button"
+              onClick={onRemoveExisting}
+              className="block text-xs text-red-300 hover:text-red-200"
+            >
+              Remove current poster
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const inputCls =
   "mt-1 w-full rounded-xl border border-white/15 bg-[#05070C] px-3 py-2 text-sm text-white outline-none focus:border-electric";
@@ -173,6 +264,31 @@ export default function AdminDashboard() {
     assignedMentor: "",
     feeAmount: "",
     feeNote: "Fee details will be shared before enrollment",
+  });
+
+  const [newProgrammePoster, setNewProgrammePoster] = useState(null);
+  const [editProgrammePoster, setEditProgrammePoster] = useState(null);
+  const [removeEditPoster, setRemoveEditPoster] = useState(false);
+  const [savingProgramme, setSavingProgramme] = useState(false);
+
+  // Edit job opening
+  const [editOpening, setEditOpening] = useState(null);
+  const [editOpeningForm, setEditOpeningForm] = useState({
+    title: "",
+    type: "Full-time",
+    location: "",
+    summary: "",
+    responsibilitiesText: "",
+    requirementsText: "",
+  });
+
+  // Edit task (single task or a whole internship-cohort group)
+  const [editTaskGroup, setEditTaskGroup] = useState(null);
+  const [editTaskForm, setEditTaskForm] = useState({
+    title: "",
+    description: "",
+    priority: "medium",
+    dueDate: "",
   });
 
   // Edit Internship Programme
@@ -505,6 +621,45 @@ export default function AdminDashboard() {
     }
   };
 
+  const openEditOpening = (op) => {
+    setEditOpening(op);
+    setEditOpeningForm({
+      title: op.title || "",
+      type: op.type || "Full-time",
+      location: op.location || "",
+      summary: op.summary || "",
+      responsibilitiesText: (op.responsibilities || []).join("\n"),
+      requirementsText: (op.requirements || []).join("\n"),
+    });
+  };
+
+  const handleEditOpeningSubmit = async (e) => {
+    e.preventDefault();
+    const toLines = (t) =>
+      t
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    try {
+      await apiRequest(`/careers/openings/${editOpening._id}`, {
+        method: "PATCH",
+        body: {
+          title: editOpeningForm.title,
+          type: editOpeningForm.type,
+          location: editOpeningForm.location,
+          summary: editOpeningForm.summary,
+          responsibilities: toLines(editOpeningForm.responsibilitiesText),
+          requirements: toLines(editOpeningForm.requirementsText),
+        },
+      });
+      setEditOpening(null);
+      flash("Job opening updated.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to update opening.");
+    }
+  };
+
   const handleToggleOpening = async (opening) => {
     try {
       await apiRequest(`/careers/openings/${opening._id}`, {
@@ -661,10 +816,35 @@ export default function AdminDashboard() {
     }
   };
 
+  const uploadProgrammePoster = async (programmeId, file) => {
+    const fd = new FormData();
+    fd.append("poster", file);
+    await apiRequest(`/internships/${programmeId}/poster`, {
+      method: "POST",
+      body: fd,
+      isFormData: true,
+    });
+  };
+
+  const handlePickNewPoster = (file) => {
+    const problem = validatePosterFile(file);
+    if (problem) return alert(problem);
+    setNewProgrammePoster(file);
+  };
+
+  const handlePickEditPoster = (file) => {
+    const problem = validatePosterFile(file);
+    if (problem) return alert(problem);
+    setEditProgrammePoster(file);
+    setRemoveEditPoster(false);
+  };
+
   const handleCreateProgramme = async (e) => {
     e.preventDefault();
+    if (savingProgramme) return;
+    setSavingProgramme(true);
     try {
-      await apiRequest("/internships", {
+      const created = await apiRequest("/internships", {
         method: "POST",
         body: {
           title: newProgramme.title,
@@ -682,6 +862,21 @@ export default function AdminDashboard() {
           },
         },
       });
+      let posterFailed = false;
+      const createdId = created?.data?.internship?._id;
+      if (newProgrammePoster && createdId) {
+        try {
+          await uploadProgrammePoster(createdId, newProgrammePoster);
+        } catch (posterErr) {
+          posterFailed = true;
+          alert(
+            `Programme created, but the poster upload failed: ${
+              posterErr.userMessage || "please try again from Edit."
+            }`,
+          );
+        }
+      }
+      setNewProgrammePoster(null);
       setNewProgramme({
         title: "",
         domain: "",
@@ -692,10 +887,16 @@ export default function AdminDashboard() {
         feeAmount: "",
         feeNote: "Fee details will be shared before enrollment",
       });
-      flash("Internship programme created.");
+      flash(
+        posterFailed
+          ? "Internship programme created (poster pending)."
+          : "Internship programme created.",
+      );
       loadTabData();
     } catch (err) {
       alert(err.userMessage || "Failed to create programme.");
+    } finally {
+      setSavingProgramme(false);
     }
   };
 
@@ -713,6 +914,8 @@ export default function AdminDashboard() {
 
   const openEditProgramme = (prog) => {
     setEditProgramme(prog);
+    setEditProgrammePoster(null);
+    setRemoveEditPoster(false);
     setEditProgrammeForm({
       title: prog.title || "",
       domain: prog.domain || "",
@@ -726,6 +929,8 @@ export default function AdminDashboard() {
 
   const handleEditProgrammeSubmit = async (e) => {
     e.preventDefault();
+    if (savingProgramme) return;
+    setSavingProgramme(true);
     try {
       await apiRequest(`/internships/${editProgramme._id}`, {
         method: "PATCH",
@@ -745,11 +950,36 @@ export default function AdminDashboard() {
           },
         },
       });
+      let posterFailed = false;
+      try {
+        if (editProgrammePoster) {
+          await uploadProgrammePoster(editProgramme._id, editProgrammePoster);
+        } else if (removeEditPoster && editProgramme.posterUrl) {
+          await apiRequest(`/internships/${editProgramme._id}/poster`, {
+            method: "DELETE",
+          });
+        }
+      } catch (posterErr) {
+        posterFailed = true;
+        alert(
+          `Details saved, but the poster change failed: ${
+            posterErr.userMessage || "please try again."
+          }`,
+        );
+      }
       setEditProgramme(null);
-      flash("Internship programme updated.");
+      setEditProgrammePoster(null);
+      setRemoveEditPoster(false);
+      flash(
+        posterFailed
+          ? "Programme details updated (poster unchanged)."
+          : "Internship programme updated.",
+      );
       loadTabData();
     } catch (err) {
       alert(err.userMessage || "Failed to update programme.");
+    } finally {
+      setSavingProgramme(false);
     }
   };
 
@@ -876,6 +1106,42 @@ export default function AdminDashboard() {
         },
       });
       flash(status === "completed" ? "Task approved." : "Revision requested.");
+      loadTabData();
+    } catch (err) {
+      alert(err.userMessage || "Failed to update task.");
+    }
+  };
+
+  const openEditTask = (group) => {
+    const first = group.items[0] || {};
+    setEditTaskGroup(group);
+    setEditTaskForm({
+      title: group.title || first.title || "",
+      description: group.description ?? first.description ?? "",
+      priority: group.priority || first.priority || "medium",
+      dueDate: group.dueDate ? String(group.dueDate).slice(0, 10) : "",
+    });
+  };
+
+  const handleEditTaskSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const body = {
+        title: editTaskForm.title,
+        description: editTaskForm.description,
+        priority: editTaskForm.priority,
+        dueDate: editTaskForm.dueDate || null,
+      };
+      await Promise.all(
+        editTaskGroup.items.map((item) =>
+          apiRequest(`/tasks/${item._id}`, { method: "PATCH", body }),
+        ),
+      );
+      const count = editTaskGroup.items.length;
+      setEditTaskGroup(null);
+      flash(
+        count > 1 ? `Task updated for all ${count} students.` : "Task updated.",
+      );
       loadTabData();
     } catch (err) {
       alert(err.userMessage || "Failed to update task.");
@@ -1356,6 +1622,14 @@ export default function AdminDashboard() {
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
+                            onClick={() => openEditOpening(op)}
+                            className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
+                            title="Edit job opening"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleToggleOpening(op)}
                             className={`rounded-lg px-3 py-1 text-xs font-semibold ${
                               op.isActive
@@ -1694,11 +1968,18 @@ export default function AdminDashboard() {
                     className={inputCls}
                   />
                 </div>
+                <PosterPicker
+                  file={newProgrammePoster}
+                  existingUrl=""
+                  onPick={handlePickNewPoster}
+                  onClear={() => setNewProgrammePoster(null)}
+                />
                 <button
                   type="submit"
-                  className="rounded-xl bg-electric px-5 py-2.5 text-sm font-semibold text-white"
+                  disabled={savingProgramme}
+                  className="rounded-xl bg-electric px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
                 >
-                  Create Programme
+                  {savingProgramme ? "Saving…" : "Create Programme"}
                 </button>
               </form>
 
@@ -1709,7 +1990,14 @@ export default function AdminDashboard() {
                     className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
+                      {prog.posterUrl && (
+                        <img
+                          src={prog.posterUrl}
+                          alt={`${prog.title} poster`}
+                          className="h-20 w-14 shrink-0 rounded-lg border border-white/10 object-cover"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold uppercase text-cyan">
                           {prog.domain} · {prog.trainingFormat} ·{" "}
                           {prog.enrolledCount ?? 0} Enrolled
@@ -2074,6 +2362,7 @@ export default function AdminDashboard() {
                   onRevise={(id) => handleTaskReview(id, "revision_requested")}
                   onDeleteItem={handleDeleteTask}
                   onDeleteGroup={handleDeleteTaskBatch}
+                  onEditGroup={openEditTask}
                   emptyMessage="No tasks created yet."
                 />
               </div>
@@ -2685,6 +2974,228 @@ export default function AdminDashboard() {
       )}
 
       {/* Edit Internship Programme Modal */}
+      {editOpening && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => setEditOpening(null)}
+            className="fixed inset-0 bg-black/80"
+          />
+          <form
+            onSubmit={handleEditOpeningSubmit}
+            className="relative z-10 max-h-[90dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl border border-white/15 bg-[#0A0F1C] p-6"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-white">Edit Job Opening</h3>
+              <button
+                type="button"
+                onClick={() => setEditOpening(null)}
+                className="text-white/60 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div>
+              <label className="text-xs text-white/75">Job title</label>
+              <input
+                required
+                value={editOpeningForm.title}
+                onChange={(e) =>
+                  setEditOpeningForm((p) => ({ ...p, title: e.target.value }))
+                }
+                className={inputCls}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-xs text-white/75">Type</label>
+                <select
+                  value={editOpeningForm.type}
+                  onChange={(e) =>
+                    setEditOpeningForm((p) => ({ ...p, type: e.target.value }))
+                  }
+                  className={inputCls}
+                >
+                  <option value="Full-time">Full-time</option>
+                  <option value="Part-time">Part-time</option>
+                  <option value="Contract">Contract</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-white/75">Location</label>
+                <input
+                  required
+                  value={editOpeningForm.location}
+                  onChange={(e) =>
+                    setEditOpeningForm((p) => ({
+                      ...p,
+                      location: e.target.value,
+                    }))
+                  }
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-xs text-white/75">Role summary</label>
+              <textarea
+                required
+                rows={3}
+                value={editOpeningForm.summary}
+                onChange={(e) =>
+                  setEditOpeningForm((p) => ({ ...p, summary: e.target.value }))
+                }
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className="text-xs text-white/75">
+                Responsibilities (one per line)
+              </label>
+              <textarea
+                rows={4}
+                value={editOpeningForm.responsibilitiesText}
+                onChange={(e) =>
+                  setEditOpeningForm((p) => ({
+                    ...p,
+                    responsibilitiesText: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className="text-xs text-white/75">
+                Requirements (one per line)
+              </label>
+              <textarea
+                rows={4}
+                value={editOpeningForm.requirementsText}
+                onChange={(e) =>
+                  setEditOpeningForm((p) => ({
+                    ...p,
+                    requirementsText: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditOpening(null)}
+                className="rounded-lg border border-white/15 px-4 py-2 text-xs text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-electric px-4 py-2 text-xs font-semibold text-white"
+              >
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {editTaskGroup && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+          <div
+            onClick={() => setEditTaskGroup(null)}
+            className="fixed inset-0 bg-black/80"
+          />
+          <form
+            onSubmit={handleEditTaskSubmit}
+            className="relative z-10 max-h-[90dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl border border-white/15 bg-[#0A0F1C] p-6"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-white">Edit Task</h3>
+              <button
+                type="button"
+                onClick={() => setEditTaskGroup(null)}
+                className="text-white/60 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            {editTaskGroup.items.length > 1 && (
+              <p className="rounded-lg border border-cyan/25 bg-cyan/10 p-2.5 text-[11px] text-cyan">
+                This changes the task for all {editTaskGroup.items.length}{" "}
+                students in the cohort. Submissions and review status are kept.
+              </p>
+            )}
+            <div>
+              <label className="text-xs text-white/75">Task title</label>
+              <input
+                required
+                value={editTaskForm.title}
+                onChange={(e) =>
+                  setEditTaskForm((p) => ({ ...p, title: e.target.value }))
+                }
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className="text-xs text-white/75">Description</label>
+              <textarea
+                rows={4}
+                value={editTaskForm.description}
+                onChange={(e) =>
+                  setEditTaskForm((p) => ({
+                    ...p,
+                    description: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-xs text-white/75">Priority</label>
+                <select
+                  value={editTaskForm.priority}
+                  onChange={(e) =>
+                    setEditTaskForm((p) => ({ ...p, priority: e.target.value }))
+                  }
+                  className={inputCls}
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-white/75">Due date</label>
+                <input
+                  type="date"
+                  value={editTaskForm.dueDate}
+                  onChange={(e) =>
+                    setEditTaskForm((p) => ({ ...p, dueDate: e.target.value }))
+                  }
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditTaskGroup(null)}
+                className="rounded-lg border border-white/15 px-4 py-2 text-xs text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-electric px-4 py-2 text-xs font-semibold text-white"
+              >
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {editProgramme && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
@@ -2803,6 +3314,16 @@ export default function AdminDashboard() {
               />
             </div>
 
+            <PosterPicker
+              file={editProgrammePoster}
+              existingUrl={
+                removeEditPoster ? "" : editProgramme.posterUrl || ""
+              }
+              onPick={handlePickEditPoster}
+              onClear={() => setEditProgrammePoster(null)}
+              onRemoveExisting={() => setRemoveEditPoster(true)}
+            />
+
             <div>
               <label className="text-xs text-white/75">Description</label>
               <textarea
@@ -2829,9 +3350,10 @@ export default function AdminDashboard() {
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-electric px-4 py-2 text-xs font-semibold text-white"
+                disabled={savingProgramme}
+                className="rounded-lg bg-electric px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
-                Save Changes
+                {savingProgramme ? "Saving…" : "Save Changes"}
               </button>
             </div>
           </form>

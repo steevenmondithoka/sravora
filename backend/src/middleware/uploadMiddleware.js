@@ -72,6 +72,13 @@ export const avatarUpload = createUploader({
   label: "profile picture",
 });
 
+export const posterUpload = createUploader({
+  allowedMimes: IMAGE_MIMES,
+  allowedExts: IMAGE_EXTS,
+  maxSizeBytes: 5 * 1024 * 1024,
+  label: "internship poster",
+});
+
 export const applicationFilesUpload = multer({
   storage: multer.memoryStorage(),
   limits: {

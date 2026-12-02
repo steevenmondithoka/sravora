@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Layers,
   Trash2,
+  Pencil,
   User,
   Users,
   X,
@@ -62,6 +63,7 @@ export default function GroupedTaskList({
   onRevise,
   onDeleteItem,
   onDeleteGroup,
+  onEditGroup,
   emptyMessage = "No tasks assigned yet.",
 }) {
   const [selectedKey, setSelectedKey] = useState(null);
@@ -184,6 +186,23 @@ export default function GroupedTaskList({
                     </span>
                     <ChevronRight className="h-3.5 w-3.5" />
                   </span>
+                  {onEditGroup && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditGroup(group);
+                      }}
+                      className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
+                      title={
+                        group.items.length > 1
+                          ? "Edit task for all students"
+                          : "Edit task"
+                      }
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -257,6 +276,20 @@ export default function GroupedTaskList({
               </div>
 
               <div className="flex items-center gap-2">
+                {onEditGroup && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const g = selectedGroup;
+                      setSelectedKey(null);
+                      onEditGroup(g);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>Edit</span>
+                  </button>
+                )}
                 {selectedGroup.items.length > 1 && (
                   <button
                     type="button"

@@ -3,6 +3,7 @@ import { ADMIN_PERMISSIONS } from "../constants/roles.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
 import { validateRequest } from "../middleware/validateRequest.js";
+import { posterUpload } from "../middleware/uploadMiddleware.js";
 import { objectIdParamSchema } from "../validators/superAdminValidators.js";
 import {
   createInternshipSchema,
@@ -15,6 +16,8 @@ import {
   getInternshipById,
   updateInternship,
   deleteInternship,
+  uploadInternshipPoster,
+  removeInternshipPoster,
 } from "../controllers/internshipController.js";
 
 const router = Router();
@@ -44,6 +47,17 @@ router.patch(
     body: updateInternshipSchema,
   }),
   updateInternship,
+);
+router.post(
+  "/:id/poster",
+  validateRequest({ params: objectIdParamSchema }),
+  posterUpload.single("poster"),
+  uploadInternshipPoster,
+);
+router.delete(
+  "/:id/poster",
+  validateRequest({ params: objectIdParamSchema }),
+  removeInternshipPoster,
 );
 router.delete(
   "/:id",
