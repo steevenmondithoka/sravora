@@ -21,6 +21,8 @@ import {
   resetAdminAccess,
   getPlatformAnalytics,
   listAuditLogs,
+  deleteAuditLog,
+  clearAuditLogs,
   getPlatformSettings,
   updatePlatformSettings,
   uploadPaymentScanner,
@@ -32,6 +34,12 @@ router.use(authenticate, authorizeRole(ROLES.SUPER_ADMIN));
 
 router.get("/analytics", getPlatformAnalytics);
 router.get("/audit-logs", listAuditLogs);
+router.delete("/audit-logs", clearAuditLogs);
+router.delete(
+  "/audit-logs/:id",
+  validateRequest({ params: objectIdParamSchema }),
+  deleteAuditLog,
+);
 
 router.get("/settings", getPlatformSettings);
 router.put(

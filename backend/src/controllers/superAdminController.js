@@ -289,6 +289,31 @@ export const listAuditLogs = asyncHandler(async (req, res) => {
   );
 });
 
+export const deleteAuditLog = asyncHandler(async (req, res) => {
+  const log = await AuditLog.findByIdAndDelete(req.params.id);
+  if (!log) {
+    throw new ApiError(404, "Audit log entry not found.");
+  }
+  return sendSuccess(res, 200, "Audit log entry deleted");
+});
+
+export const clearAuditLogs = asyncHandler(async (req, res) => {
+  const result = await AuditLog.deleteMany({});
+
+  // Keep one trace of who cleared the trail and when.
+  await recordAudit({
+    actor: req.user,
+    action: "AUDIT_LOGS_CLEARED",
+    targetType: "AuditLog",
+    details: { deletedCount: result.deletedCount },
+    req,
+  });
+
+  return sendSuccess(res, 200, "All audit logs cleared", {
+    deletedCount: result.deletedCount,
+  });
+});
+
 export const getPlatformSettings = asyncHandler(async (_req, res) => {
   let settings = await PlatformSetting.findOne({ key: "default" }).populate(
     "updatedBy",
