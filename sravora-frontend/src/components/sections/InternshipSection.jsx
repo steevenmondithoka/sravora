@@ -393,6 +393,61 @@ export default function InternshipSection() {
       ? selectedProgramme.learningObjectives
       : participantBenefits;
 
+  const uniqueDomains = new Set(
+    liveProgrammes.map((p) => (p.domain || "").trim()).filter(Boolean),
+  );
+  const uniqueFormats = [
+    ...new Set(
+      liveProgrammes
+        .map((p) => p.trainingFormat)
+        .filter((f) => f && f !== "To be announced"),
+    ),
+  ];
+  const stats = [
+    {
+      icon: Layers,
+      value: loadingProgrammes ? "…" : String(liveProgrammes.length),
+      label: "Open programmes",
+    },
+    {
+      icon: Code2,
+      value: loadingProgrammes ? "…" : String(uniqueDomains.size),
+      label: "Domains to choose from",
+    },
+    {
+      icon: MonitorSmartphone,
+      value: uniqueFormats.length ? uniqueFormats.join(" / ") : "Online",
+      label: "Training format",
+    },
+    {
+      icon: GraduationCap,
+      value: "Certificate",
+      label: "On successful completion",
+    },
+  ];
+  const journey = [
+    {
+      icon: Layers,
+      title: "Pick a track",
+      text: "Browse programmes and open one to see duration, format and fee.",
+    },
+    {
+      icon: FileText,
+      title: "Apply online",
+      text: "Share your details, resume and what you want to learn.",
+    },
+    {
+      icon: CreditCard,
+      title: "Pay & get verified",
+      text: "Pay the programme fee and upload the payment screenshot.",
+    },
+    {
+      icon: Sparkles,
+      title: "Start building",
+      text: "Your Student Dashboard is activated with tasks and a mentor.",
+    },
+  ];
+
   return (
     <section
       id="internships"
@@ -441,21 +496,47 @@ export default function InternshipSection() {
         </div>
 
         <Reveal delay={0.1}>
-          <div className="mt-10 rounded-3xl border border-white/10 bg-white/[0.025] p-6 backdrop-blur-sm sm:p-8">
-            <div className="grid gap-6 lg:grid-cols-2 lg:gap-10">
-              <p className="text-base leading-relaxed text-white/70">
-                SRAVORA Technologies offers a structured, fee-based internship
-                and training programme designed for students, freshers, and
-                aspiring professionals seeking real engineering exposure beyond
-                classroom theory.
-              </p>
-              <p className="text-base leading-relaxed text-white/70">
-                Click any internship track below to view full programme details
-                and available student discounts before registering. Once your
-                payment is verified and accepted, your Student Dashboard is
-                activated and sent to your email.
-              </p>
-            </div>
+          <ul className="mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {stats.map(({ icon: StatIcon, value, label }) => (
+              <li
+                key={label}
+                className="list-none rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm sm:p-5"
+              >
+                <StatIcon className="h-5 w-5 text-cyan" aria-hidden="true" />
+                <p className="mt-3 text-xl font-extrabold text-white sm:text-2xl">
+                  {value}
+                </p>
+                <p className="mt-0.5 text-xs text-white/55">{label}</p>
+              </li>
+            ))}
+          </ul>
+        </Reveal>
+
+        <Reveal delay={0.12}>
+          <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.025] p-6 sm:p-8">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+              How it works
+            </p>
+            <ol className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {journey.map(({ icon: StepIcon, title, text }, i) => (
+                <li key={title} className="relative list-none">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-electric to-cyan text-white shadow-glow">
+                      <StepIcon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span className="font-mono text-xs font-bold text-white/40">
+                      STEP 0{i + 1}
+                    </span>
+                  </div>
+                  <h4 className="mt-3 text-base font-bold text-white">
+                    {title}
+                  </h4>
+                  <p className="mt-1 text-sm leading-relaxed text-white/60">
+                    {text}
+                  </p>
+                </li>
+              ))}
+            </ol>
           </div>
         </Reveal>
 
@@ -482,87 +563,88 @@ export default function InternshipSection() {
               soon or reach out via our contact page.
             </div>
           ) : (
-            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {liveProgrammes.map((prog, i) => {
                 const Icon = getDomainIcon(prog.domain);
+                const hasFee = prog.programmeFee?.amount != null;
                 return (
                   <Reveal key={prog._id} delay={(i % 4) * 0.05}>
                     <li className="h-full list-none">
                       <button
                         type="button"
                         onClick={() => openModal(prog, 0)}
-                        className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.025] p-6 text-left transition duration-300 hover:-translate-y-1 hover:border-electric/60 hover:bg-white/[0.05] hover:shadow-glow"
+                        className="group relative flex h-full w-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0A0F1C] text-left transition duration-300 hover:-translate-y-1.5 hover:border-electric/60 hover:shadow-glow focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan"
                       >
-                        {prog.posterUrl && (
-                          <div className="-mx-6 -mt-6 mb-5 aspect-[4/5] w-[calc(100%+3rem)] overflow-hidden bg-[#05070C]">
+                        <div className="relative aspect-[4/5] w-full overflow-hidden bg-gradient-to-br from-electric/35 via-[#0A0F1C] to-cyan/25">
+                          {prog.posterUrl ? (
                             <img
                               src={prog.posterUrl}
                               alt={`${prog.title} poster`}
                               loading="lazy"
                               decoding="async"
-                              className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                              className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
                             />
-                          </div>
-                        )}
-                        <div className="flex w-full items-center justify-between">
-                          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#05070C] text-cyan transition-colors group-hover:border-electric/50 group-hover:bg-electric group-hover:text-white">
-                            <Icon className="h-5 w-5" aria-hidden="true" />
-                          </span>
-                          <ArrowUpRight
-                            className="h-4 w-4 text-white/25 transition duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-cyan"
+                          ) : (
+                            <div
+                              aria-hidden="true"
+                              className="flex h-full w-full items-center justify-center"
+                            >
+                              <Icon className="h-20 w-20 text-white/20 transition duration-500 group-hover:scale-110 group-hover:text-cyan/60" />
+                            </div>
+                          )}
+                          <div
                             aria-hidden="true"
+                            className="absolute inset-0 bg-gradient-to-t from-[#0A0F1C] via-[#0A0F1C]/10 to-transparent"
                           />
+                          <span className="absolute left-3 top-3 max-w-[70%] truncate rounded-full border border-white/15 bg-black/60 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-cyan backdrop-blur">
+                            {prog.domain}
+                          </span>
+                          {prog.trainingFormat &&
+                            prog.trainingFormat !== "To be announced" && (
+                              <span className="absolute right-3 top-3 rounded-full border border-white/15 bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white/85 backdrop-blur">
+                                {prog.trainingFormat}
+                              </span>
+                            )}
                         </div>
-                        <p className="mt-4 text-[11px] font-bold uppercase tracking-wider text-cyan">
-                          {prog.domain}
-                        </p>
-                        <h4 className="mt-1 text-base font-bold text-white">
-                          {prog.title}
-                        </h4>
-                        <p className="mt-2 line-clamp-3 flex-1 text-sm leading-relaxed text-white/60">
-                          {prog.description}
-                        </p>
-                        <div className="mt-4 space-y-1 border-t border-white/[0.08] pt-3 text-xs text-white/60">
-                          <p>
-                            {prog.duration} · {prog.trainingFormat}
+
+                        <div className="flex flex-1 flex-col p-5">
+                          <h4 className="text-lg font-extrabold leading-snug text-white">
+                            {prog.title}
+                          </h4>
+                          <p className="mt-2 line-clamp-2 flex-1 text-sm leading-relaxed text-white/60">
+                            {prog.description}
                           </p>
-                          <p className="font-bold text-cyan">
-                            {prog.programmeFee?.amount != null
-                              ? `${prog.programmeFee.currency || "INR"} ${prog.programmeFee.amount}`
-                              : prog.programmeFee?.feeNote}
-                          </p>
+                          <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+                            <div className="min-w-0">
+                              <p className="inline-flex items-center gap-1.5 text-xs text-white/55">
+                                <CalendarClock
+                                  className="h-3.5 w-3.5 text-cyan"
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate">
+                                  {prog.duration}
+                                </span>
+                              </p>
+                              <p className="mt-1 truncate text-sm font-extrabold text-cyan">
+                                {hasFee
+                                  ? `${prog.programmeFee.currency || "INR"} ${prog.programmeFee.amount}`
+                                  : prog.programmeFee?.feeNote}
+                              </p>
+                            </div>
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-electric px-3.5 py-2 text-xs font-bold text-white transition group-hover:bg-cyan group-hover:text-[#05070C]">
+                              <span>Apply</span>
+                              <ArrowUpRight
+                                className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                                aria-hidden="true"
+                              />
+                            </span>
+                          </div>
                         </div>
                       </button>
                     </li>
                   </Reveal>
                 );
               })}
-
-              <Reveal delay={0.2}>
-                <li className="h-full list-none">
-                  <button
-                    type="button"
-                    onClick={() => openModal(liveProgrammes[0], 0)}
-                    className="group flex h-full min-h-[11rem] w-full flex-col justify-between rounded-2xl border border-electric/45 bg-gradient-to-br from-electric/25 via-[#0A0F1C] to-cyan/20 p-6 text-left transition duration-300 hover:-translate-y-1 hover:border-cyan"
-                  >
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#05070C]">
-                      <Sparkles className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <div>
-                      <p className="text-lg font-extrabold text-white">
-                        Apply for Internship
-                      </p>
-                      <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cyan">
-                        <span>View details &amp; register</span>
-                        <ArrowRight
-                          className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
-                          aria-hidden="true"
-                        />
-                      </p>
-                    </div>
-                  </button>
-                </li>
-              </Reveal>
             </ul>
           )}
         </div>
