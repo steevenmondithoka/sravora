@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Mail, Phone, MapPin } from "lucide-react";
+import { ArrowRight, Mail, Phone, MapPin, Users } from "lucide-react";
+import { apiRequest } from "../../services/apiClient.js";
 import { navLinks, legalLinks, company } from "../../data/navigation.js";
 import { services } from "../../data/services.js";
 import sravoraLogo from "../../utils/sravora_technologies_full_transparent.png";
@@ -47,7 +49,48 @@ const socialLinks = [
   },
 ].filter((social) => Boolean(social.href));
 
+const VISIT_FLAG = "sravora_visit_counted";
+
+// Counts a browser once (first visit), otherwise just reads the total.
+function useVisitorCount() {
+  const [count, setCount] = useState(null);
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return undefined;
+    started.current = true;
+    let active = true;
+
+    let alreadyCounted = true;
+    try {
+      alreadyCounted = Boolean(window.localStorage.getItem(VISIT_FLAG));
+      if (!alreadyCounted) window.localStorage.setItem(VISIT_FLAG, "1");
+    } catch {
+      // Storage blocked: only read the total so the number is never inflated.
+      alreadyCounted = true;
+    }
+
+    apiRequest("/public/visitors", {
+      method: alreadyCounted ? "GET" : "POST",
+    })
+      .then((res) => {
+        if (active && typeof res.data?.count === "number") {
+          setCount(res.data.count);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return count;
+}
+
 export default function Footer() {
+  const visitorCount = useVisitorCount();
+
   return (
     <footer className="border-t border-white/10 bg-[#030508] text-white">
       <div className="container-x">
@@ -195,6 +238,20 @@ export default function Footer() {
             &copy; {new Date().getFullYear()} SRAVORA Technologies. All rights
             reserved.
           </p>
+          {visitorCount !== null && (
+            <p
+              className="inline-flex items-center gap-2 self-start rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-white/65 sm:self-auto"
+              aria-label={`${visitorCount} visitors`}
+            >
+              <Users className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
+              <span>
+                <strong className="font-bold tabular-nums text-white">
+                  {visitorCount.toLocaleString()}
+                </strong>{" "}
+                {visitorCount === 1 ? "visitor" : "visitors"}
+              </span>
+            </p>
+          )}
           <ul className="flex gap-6">
             {legalLinks.map((l) => (
               <li key={l.to}>

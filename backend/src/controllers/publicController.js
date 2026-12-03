@@ -1,6 +1,7 @@
 import QRCode from "qrcode";
 import { Certificate } from "../models/Certificate.js";
 import { PlatformSetting } from "../models/PlatformSetting.js";
+import { SiteStat } from "../models/SiteStat.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
@@ -91,4 +92,22 @@ export const getPublicSiteSettings = asyncHandler(async (_req, res) => {
       generatedUpiQrDataUrl,
     },
   });
+});
+
+const VISITOR_KEY = "visitors";
+
+// Returns the current total without changing it.
+export const getVisitorCount = asyncHandler(async (req, res) => {
+  const stat = await SiteStat.findOne({ key: VISITOR_KEY }).select("count");
+  return sendSuccess(res, 200, "Visitor count", { count: stat?.count ?? 0 });
+});
+
+// Counts one new visitor (the browser calls this once per device).
+export const registerVisit = asyncHandler(async (req, res) => {
+  const stat = await SiteStat.findOneAndUpdate(
+    { key: VISITOR_KEY },
+    { $inc: { count: 1 } },
+    { new: true, upsert: true, setDefaultsOnInsert: true },
+  ).select("count");
+  return sendSuccess(res, 200, "Visit recorded", { count: stat.count });
 });

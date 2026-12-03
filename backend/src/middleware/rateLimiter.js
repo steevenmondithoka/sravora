@@ -44,6 +44,14 @@ export const publicSubmissionLimiter = rateLimit({
   ),
 });
 
+export const visitLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: limitResponse("Too many visit requests. Please try again later."),
+});
+
 export const chatLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 30,
