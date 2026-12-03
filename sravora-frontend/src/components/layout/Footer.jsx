@@ -88,28 +88,84 @@ function useVisitorCount() {
   return count;
 }
 
+// One hex-nut shaped badge per digit.
+function NutDigit({ digit, id }) {
+  return (
+    <svg
+      viewBox="0 0 36 40"
+      className="h-10 w-9 drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={`nut-body-${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#6b7390" />
+          <stop offset="45%" stopColor="#2a3047" />
+          <stop offset="100%" stopColor="#12162a" />
+        </linearGradient>
+        <linearGradient id={`nut-edge-${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#d5dcf5" />
+          <stop offset="50%" stopColor="#526bff" />
+          <stop offset="100%" stopColor="#00afc4" />
+        </linearGradient>
+      </defs>
+      <polygon
+        points="18,1.5 33.5,10.25 33.5,29.75 18,38.5 2.5,29.75 2.5,10.25"
+        fill={`url(#nut-body-${id})`}
+        stroke={`url(#nut-edge-${id})`}
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <circle
+        cx="18"
+        cy="20"
+        r="12.5"
+        fill="#0a0e1c"
+        stroke="rgba(255,255,255,0.16)"
+        strokeWidth="1"
+      />
+      <circle
+        cx="18"
+        cy="20"
+        r="12.5"
+        fill="none"
+        stroke="rgba(0,0,0,0.55)"
+        strokeWidth="1"
+        strokeDasharray="2 3"
+      />
+      <text
+        x="18"
+        y="20.5"
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontSize="15"
+        fontWeight="800"
+        fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+        fill="#ffffff"
+      >
+        {digit}
+      </text>
+    </svg>
+  );
+}
+
 function VisitorCounter({ count }) {
   if (count === null) return null;
+  const chars = count.toLocaleString("en-US").split("");
   return (
     <div
       role="status"
-      aria-label={`${count.toLocaleString()} total visitors`}
-      className="inline-flex items-center gap-4 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-white/[0.015] py-3 pl-4 pr-6"
+      aria-label={`${count.toLocaleString()} visits`}
+      className="inline-flex items-center gap-3"
     >
-      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-electric to-cyan shadow-lg shadow-electric/30">
-        <Eye className="h-5 w-5 text-white" aria-hidden="true" />
-      </span>
-      <div>
-        <p className="text-2xl font-extrabold leading-none tracking-tight tabular-nums text-white">
-          {count.toLocaleString()}
-        </p>
-        <p className="mt-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
-          <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/70" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          </span>
-          Total visitors
-        </p>
+      <Eye className="h-6 w-6 text-cyan" aria-hidden="true" />
+      <div className="flex items-center gap-1" aria-hidden="true">
+        {chars.map((ch, i) =>
+          ch === "," ? (
+            <span key={`sep-${i}`} className="w-1.5" />
+          ) : (
+            <NutDigit key={`${i}-${ch}`} digit={ch} id={i} />
+          ),
+        )}
       </div>
     </div>
   );
