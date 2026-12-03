@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUp, Mail, Phone, MapPin } from "lucide-react";
+import { ArrowRight, ArrowUp, Mail, Phone, MapPin, Eye } from "lucide-react";
 import { apiRequest } from "../../services/apiClient.js";
 import { navLinks, legalLinks, company } from "../../data/navigation.js";
 import { services } from "../../data/services.js";
@@ -90,45 +90,38 @@ function useVisitorCount() {
 
 function VisitorCounter({ count }) {
   if (count === null) return null;
-  const digits = String(count).split("");
   return (
     <div
-      className="flex items-center gap-3"
       role="status"
       aria-label={`${count.toLocaleString()} total visitors`}
+      className="inline-flex items-center gap-4 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-white/[0.015] py-3 pl-4 pr-6"
     >
-      <span className="relative flex h-2 w-2" aria-hidden="true">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/60" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-electric to-cyan shadow-lg shadow-electric/30">
+        <Eye className="h-5 w-5 text-white" aria-hidden="true" />
       </span>
-      <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
-        Visitors
-      </span>
-      <span className="flex gap-1" aria-hidden="true">
-        {digits.map((d, i) => (
-          <span
-            key={`${i}-${d}`}
-            className="flex h-8 w-6 items-center justify-center rounded-md border border-white/10 bg-gradient-to-b from-white/[0.09] to-white/[0.02] font-mono text-sm font-bold text-white shadow-inner"
-          >
-            {d}
+      <div>
+        <p className="text-2xl font-extrabold leading-none tracking-tight tabular-nums text-white">
+          {count.toLocaleString()}
+        </p>
+        <p className="mt-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
+          <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/70" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
           </span>
-        ))}
-      </span>
+          Total visitors
+        </p>
+      </div>
     </div>
   );
 }
 
 const linkCls =
-  "group inline-flex items-center gap-1.5 text-sm text-white/60 transition-colors hover:text-white";
+  "inline-block text-sm text-white/60 transition duration-200 hover:translate-x-1 hover:text-white";
 
 function FooterLink({ to, children }) {
   return (
     <Link className={linkCls} to={to}>
-      <span
-        className="h-px w-0 bg-cyan transition-all duration-300 group-hover:w-3"
-        aria-hidden="true"
-      />
-      <span>{children}</span>
+      {children}
     </Link>
   );
 }
@@ -220,6 +213,9 @@ export default function Footer() {
                 ))}
               </div>
             )}
+            <div className="mt-7">
+              <VisitorCounter count={visitorCount} />
+            </div>
           </div>
 
           <nav aria-label="Footer navigation">
@@ -299,8 +295,6 @@ export default function Footer() {
         <div className="flex flex-col gap-5 border-t border-white/[0.08] py-6 text-xs text-white/45 md:flex-row md:items-center md:justify-between">
           <p>&copy; {year} SRAVORA Technologies. All rights reserved.</p>
 
-          <VisitorCounter count={visitorCount} />
-
           <div className="flex items-center justify-between gap-6 md:justify-end">
             <ul className="flex flex-wrap gap-x-6 gap-y-2">
               {legalLinks.map((l) => (
@@ -325,13 +319,6 @@ export default function Footer() {
           </div>
         </div>
       </div>
-
-      <p
-        aria-hidden="true"
-        className="pointer-events-none select-none overflow-hidden whitespace-nowrap text-center text-[17vw] font-extrabold leading-[0.8] tracking-tighter text-white/[0.035]"
-      >
-        SRAVORA
-      </p>
     </footer>
   );
 }
