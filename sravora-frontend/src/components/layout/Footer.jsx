@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUp, Mail, Phone, MapPin, Eye } from "lucide-react";
+import { ArrowRight, ArrowUp, Mail, Phone, MapPin } from "lucide-react";
 import { apiRequest } from "../../services/apiClient.js";
 import { navLinks, legalLinks, company } from "../../data/navigation.js";
 import { services } from "../../data/services.js";
@@ -88,86 +88,12 @@ function useVisitorCount() {
   return count;
 }
 
-// One hex-nut shaped badge per digit.
-function NutDigit({ digit, id }) {
-  return (
-    <svg
-      viewBox="0 0 36 40"
-      className="h-10 w-9 drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={`nut-body-${id}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#6b7390" />
-          <stop offset="45%" stopColor="#2a3047" />
-          <stop offset="100%" stopColor="#12162a" />
-        </linearGradient>
-        <linearGradient id={`nut-edge-${id}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#d5dcf5" />
-          <stop offset="50%" stopColor="#526bff" />
-          <stop offset="100%" stopColor="#00afc4" />
-        </linearGradient>
-      </defs>
-      <polygon
-        points="18,1.5 33.5,10.25 33.5,29.75 18,38.5 2.5,29.75 2.5,10.25"
-        fill={`url(#nut-body-${id})`}
-        stroke={`url(#nut-edge-${id})`}
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <circle
-        cx="18"
-        cy="20"
-        r="12.5"
-        fill="#0a0e1c"
-        stroke="rgba(255,255,255,0.16)"
-        strokeWidth="1"
-      />
-      <circle
-        cx="18"
-        cy="20"
-        r="12.5"
-        fill="none"
-        stroke="rgba(0,0,0,0.55)"
-        strokeWidth="1"
-        strokeDasharray="2 3"
-      />
-      <text
-        x="18"
-        y="20.5"
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize="15"
-        fontWeight="800"
-        fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-        fill="#ffffff"
-      >
-        {digit}
-      </text>
-    </svg>
-  );
-}
-
 function VisitorCounter({ count }) {
   if (count === null) return null;
-  const chars = count.toLocaleString("en-US").split("");
   return (
-    <div
-      role="status"
-      aria-label={`${count.toLocaleString()} visits`}
-      className="inline-flex items-center gap-3"
-    >
-      <Eye className="h-6 w-6 text-cyan" aria-hidden="true" />
-      <div className="flex items-center gap-1" aria-hidden="true">
-        {chars.map((ch, i) =>
-          ch === "," ? (
-            <span key={`sep-${i}`} className="w-1.5" />
-          ) : (
-            <NutDigit key={`${i}-${ch}`} digit={ch} id={i} />
-          ),
-        )}
-      </div>
-    </div>
+    <p className="text-xs text-white/60">
+      Site Visits : <span className="font-semibold text-white">{count}</span>
+    </p>
   );
 }
 
@@ -269,9 +195,6 @@ export default function Footer() {
                 ))}
               </div>
             )}
-            <div className="mt-7">
-              <VisitorCounter count={visitorCount} />
-            </div>
           </div>
 
           <nav aria-label="Footer navigation">
@@ -349,7 +272,10 @@ export default function Footer() {
 
         {/* Bottom bar */}
         <div className="flex flex-col gap-5 border-t border-white/[0.08] py-6 text-xs text-white/45 md:flex-row md:items-center md:justify-between">
-          <p>&copy; {year} SRAVORA Technologies. All rights reserved.</p>
+          <div className="flex flex-col gap-1.5">
+            <p>&copy; {year} SRAVORA Technologies. All rights reserved.</p>
+            <VisitorCounter count={visitorCount} />
+          </div>
 
           <div className="flex items-center justify-between gap-6 md:justify-end">
             <ul className="flex flex-wrap gap-x-6 gap-y-2">
