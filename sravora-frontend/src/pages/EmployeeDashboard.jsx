@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LayoutDashboard,
   GraduationCap,
@@ -23,8 +23,6 @@ import {
   ExternalLink,
   RotateCcw,
   ListChecks,
-  Sparkles,
-  AlertTriangle,
 } from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
 import PortalShell from "../components/layout/PortalShell.jsx";
@@ -109,14 +107,23 @@ function StatusBadge({ status }) {
 export default function EmployeeDashboard() {
   useSeo("Employee Dashboard", "SRAVORA Technologies Employee Portal.");
   const [activeTab, setActiveTab] = useState("overview");
-  const [data, setData] = useState(null);
+
+  // Per-tab data states
+  const [overviewData, setOverviewData] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [studentTasks, setStudentTasks] = useState([]);
   const [assignedStudents, setAssignedStudents] = useState([]);
   const [studentGroups, setStudentGroups] = useState([]);
+
+  // Loading & feedback states
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [banner, setBanner] = useState(null); // { ok: boolean, msg: string }
+  const [banner, setBanner] = useState(null);
+  const loadedTabsRef = useRef(new Set());
+  const studentsLoadedRef = useRef(false);
+  const requestIdRef = useRef(0);
 
   // Filters
   const [studentSearch, setStudentSearch] = useState("");
@@ -147,7 +154,7 @@ export default function EmployeeDashboard() {
   const [taskUrl, setTaskUrl] = useState("");
   const [taskSaving, setTaskSaving] = useState(false);
 
-  const [revisionModal, setRevisionModal] = useState(null); // { taskId, comments }
+  const [revisionModal, setRevisionModal] = useState(null);
   const [revisionSaving, setRevisionSaving] = useState(false);
 
   const [confirmCompleteStudent, setConfirmCompleteStudent] = useState(null);
@@ -155,6 +162,7 @@ export default function EmployeeDashboard() {
 
   const [progressStudent, setProgressStudent] = useState(null);
   const [progressData, setProgressData] = useState(null);
+  const [progressLoading, setProgressLoading] = useState(false);
   const [progressSaving, setProgressSaving] = useState(false);
   const [progressForm, setProgressForm] = useState({
     overallProgressPercentage: 0,
@@ -174,44 +182,103 @@ export default function EmployeeDashboard() {
     }, 5000);
   }, []);
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const [dashRes, tasksRes, studentsRes, mentorTasksRes] =
-        await Promise.all([
-          apiRequest("/employees/me/dashboard"),
-          apiRequest("/tasks/my"),
-          apiRequest("/employees/me/students"),
-          apiRequest("/tasks/mentor?limit=100"),
-        ]);
-      setData(dashRes.data);
-      setTasks(tasksRes.data?.tasks || []);
-      setAssignedStudents(studentsRes.data?.students || []);
-      setStudentGroups(studentsRes.data?.groups || []);
-      setStudentTasks(mentorTasksRes.data?.tasks || []);
-      setPhone(dashRes.data?.profile?.phone || "");
-    } catch (err) {
-      setError(err.userMessage || "Failed to load employee dashboard.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // Fetches only the API(s) required for the currently active tab
+  const loadTabData = useCallback(
+    async (tab = activeTab, { silent = false } = {}) => {
+      const reqId = ++requestIdRef.current;
+      if (!silent) setLoading(true);
+      setError("");
+
+      try {
+        if (tab === "overview") {
+          const res = await apiRequest("/employees/me/dashboard");
+          if (reqId !== requestIdRef.current) return;
+          setOverviewData(res.data || null);
+          if (res.data?.profile) {
+            setProfile(res.data.profile);
+            setPhone(res.data.profile.phone || "");
+            setProjects(res.data.profile.assignedProjects || []);
+          }
+        } else if (tab === "students") {
+          const res = await apiRequest("/employees/me/students");
+          if (reqId !== requestIdRef.current) return;
+          setAssignedStudents(res.data?.students || []);
+          setStudentGroups(res.data?.groups || []);
+          studentsLoadedRef.current = true;
+        } else if (tab === "studentTasks") {
+          const [mentorTasksRes, studentsRes] = await Promise.all([
+            apiRequest("/tasks/mentor?limit=100"),
+            studentsLoadedRef.current
+              ? Promise.resolve(null)
+              : apiRequest("/employees/me/students"),
+          ]);
+          if (reqId !== requestIdRef.current) return;
+          setStudentTasks(mentorTasksRes.data?.tasks || []);
+          if (studentsRes) {
+            setAssignedStudents(studentsRes.data?.students || []);
+            setStudentGroups(studentsRes.data?.groups || []);
+            studentsLoadedRef.current = true;
+          }
+        } else if (tab === "tasks") {
+          const res = await apiRequest("/tasks/my");
+          if (reqId !== requestIdRef.current) return;
+          setTasks(res.data?.tasks || []);
+        } else if (tab === "projects") {
+          const res = await apiRequest("/employees/me/projects");
+          if (reqId !== requestIdRef.current) return;
+          setProjects(res.data?.projects || []);
+        } else if (tab === "profile") {
+          const res = await apiRequest("/employees/me/profile");
+          if (reqId !== requestIdRef.current) return;
+          const emp = res.data?.employee || null;
+          setProfile(emp);
+          setPhone(emp?.phone || "");
+        }
+
+        loadedTabsRef.current.add(tab);
+      } catch (err) {
+        if (reqId !== requestIdRef.current) return;
+        setError(err.userMessage || "Failed to load data.");
+      } finally {
+        if (reqId === requestIdRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [activeTab],
+  );
 
   useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+    const alreadyLoaded = loadedTabsRef.current.has(activeTab);
+    loadTabData(activeTab, { silent: alreadyLoaded });
+  }, [activeTab, loadTabData]);
+
+  // Targeted refresh helpers after mutations
+  const refreshMentorTasks = async () => {
+    const res = await apiRequest("/tasks/mentor?limit=100");
+    setStudentTasks(res.data?.tasks || []);
+  };
+
+  const refreshStudents = async () => {
+    const res = await apiRequest("/employees/me/students");
+    setAssignedStudents(res.data?.students || []);
+    setStudentGroups(res.data?.groups || []);
+    studentsLoadedRef.current = true;
+  };
 
   const handleProfileSave = async (e) => {
     e.preventDefault();
     setProfileSaving(true);
     try {
-      await apiRequest("/employees/me/profile", {
+      const res = await apiRequest("/employees/me/profile", {
         method: "PATCH",
         body: { phone },
       });
+      if (res.data?.employee) {
+        setProfile(res.data.employee);
+        setPhone(res.data.employee.phone || "");
+      }
       notify("Contact phone updated.");
-      loadDashboard();
     } catch (err) {
       notify(err.userMessage || "Update failed.", false);
     } finally {
@@ -249,7 +316,7 @@ export default function EmployeeDashboard() {
         dueDate: "",
       });
       notify(res.message || "Task assigned to student(s).");
-      loadDashboard();
+      await refreshMentorTasks();
     } catch (err) {
       notify(err.userMessage || "Failed to assign task.", false);
     } finally {
@@ -264,7 +331,7 @@ export default function EmployeeDashboard() {
         body: { status: "completed" },
       });
       notify("Student task approved.");
-      loadDashboard();
+      await refreshMentorTasks();
     } catch (err) {
       notify(err.userMessage || "Failed to approve student task.", false);
     }
@@ -284,7 +351,7 @@ export default function EmployeeDashboard() {
       });
       setRevisionModal(null);
       notify("Revision requested from student.");
-      loadDashboard();
+      await refreshMentorTasks();
     } catch (err) {
       notify(err.userMessage || "Failed to request revision.", false);
     } finally {
@@ -297,7 +364,7 @@ export default function EmployeeDashboard() {
     try {
       await apiRequest(`/tasks/${task._id}`, { method: "DELETE" });
       notify("Task deleted.");
-      loadDashboard();
+      await refreshMentorTasks();
     } catch (err) {
       notify(err.userMessage || "Failed to delete task.", false);
     }
@@ -322,7 +389,7 @@ export default function EmployeeDashboard() {
         );
       }
       notify("Cohort task deleted.");
-      loadDashboard();
+      await refreshMentorTasks();
     } catch (err) {
       notify(err.userMessage || "Failed to delete cohort task.", false);
     }
@@ -352,7 +419,7 @@ export default function EmployeeDashboard() {
       setTaskSummary("");
       setTaskUrl("");
       notify("Task status updated.");
-      loadDashboard();
+      await loadTabData(activeTab, { silent: true });
     } catch (err) {
       notify(err.userMessage || "Could not update task.", false);
     } finally {
@@ -362,6 +429,9 @@ export default function EmployeeDashboard() {
 
   const openStudentProgressModal = async (student) => {
     setProgressStudent(student);
+    setProgressData(null);
+    setMilestoneForm({ title: "", description: "", dueDate: "" });
+    setProgressLoading(true);
     try {
       const res = await apiRequest(`/progress/student/${student._id}`);
       setProgressData(res.data);
@@ -375,7 +445,10 @@ export default function EmployeeDashboard() {
         adminFeedback: res.data.progress?.adminFeedback || "",
       });
     } catch (err) {
+      setProgressStudent(null);
       notify(err.userMessage || "Could not load student progress.", false);
+    } finally {
+      setProgressLoading(false);
     }
   };
 
@@ -395,8 +468,10 @@ export default function EmployeeDashboard() {
         },
       });
       notify("Student progress updated.");
-      await openStudentProgressModal(progressStudent);
-      loadDashboard();
+      await Promise.all([
+        openStudentProgressModal(progressStudent),
+        refreshStudents(),
+      ]);
     } catch (err) {
       notify(err.userMessage || "Could not update progress.", false);
     } finally {
@@ -450,13 +525,13 @@ export default function EmployeeDashboard() {
         res.message ||
           "Course marked completed and official certificate generated automatically.",
       );
+      await refreshStudents();
       if (
         progressStudent &&
         String(progressStudent._id) === String(studentId)
       ) {
         await openStudentProgressModal(progressStudent);
       }
-      await loadDashboard();
     } catch (err) {
       notify(err.userMessage || "Could not mark course completed.", false);
     } finally {
@@ -475,14 +550,14 @@ export default function EmployeeDashboard() {
     }
   };
 
-  const profile = data?.profile;
-  const projects = profile?.assignedProjects || [];
-  const mentorCohorts = studentGroups.filter((g) => g.programmeId);
+  const taskSummary = overviewData?.taskSummary ?? {};
+  const recentTasks = overviewData?.recentTasks ?? [];
+  const overviewOpenTasks =
+    (taskSummary.pending ?? 0) + (taskSummary.inProgress ?? 0);
 
-  // Derived metrics
-  const submittedForReview = useMemo(
-    () => studentTasks.filter((t) => t.status === "submitted"),
-    [studentTasks],
+  const mentorCohorts = useMemo(
+    () => studentGroups.filter((g) => g.programmeId),
+    [studentGroups],
   );
 
   const myTaskCounts = useMemo(
@@ -545,20 +620,6 @@ export default function EmployeeDashboard() {
       );
   }, [studentGroups, studentSearch, studentStatusFilter]);
 
-  const upcomingMyTasks = useMemo(
-    () =>
-      tasks
-        .filter((t) => t.status !== "completed")
-        .sort((a, b) => {
-          if (!a.dueDate && !b.dueDate) return 0;
-          if (!a.dueDate) return 1;
-          if (!b.dueDate) return -1;
-          return new Date(a.dueDate) - new Date(b.dueDate);
-        })
-        .slice(0, 4),
-    [tasks],
-  );
-
   return (
     <PortalShell
       roleLabel="Employee Portal"
@@ -597,7 +658,7 @@ export default function EmployeeDashboard() {
       {loading ? (
         <div className="flex items-center justify-center gap-3 py-20 text-sm text-white/65 sm:justify-start">
           <Loader2 className="h-5 w-5 animate-spin text-cyan" />
-          <span>Loading employee workspace…</span>
+          <span>Loading workspace…</span>
         </div>
       ) : error ? (
         <div className="flex items-center gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-5 text-sm text-red-200">
@@ -617,22 +678,14 @@ export default function EmployeeDashboard() {
                 }
               >
                 <div className="flex flex-wrap gap-2">
-                  {submittedForReview.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStudentTaskFilter("submitted");
-                        setActiveTab("studentTasks");
-                      }}
-                      className="portal-btn-primary portal-btn-sm"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>
-                        Review {submittedForReview.length} Submission
-                        {submittedForReview.length === 1 ? "" : "s"}
-                      </span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("studentTasks")}
+                    className="portal-btn-primary portal-btn-sm"
+                  >
+                    <ClipboardList className="h-3.5 w-3.5" />
+                    <span>Student Tasks</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setActiveTab("students")}
@@ -646,22 +699,22 @@ export default function EmployeeDashboard() {
 
               <div className="portal-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                 <StatCard
-                  label="Awaiting Review"
-                  value={submittedForReview.length}
-                  icon={ClipboardList}
+                  label="Assigned Students"
+                  value={overviewData?.assignedStudentsCount ?? 0}
+                  icon={GraduationCap}
                   tone="cyan"
                 />
                 <StatCard
-                  label="Assigned Students"
-                  value={assignedStudents.length}
-                  icon={GraduationCap}
-                  tone="electric"
-                />
-                <StatCard
                   label="My Open Tasks"
-                  value={myTaskCounts.todo}
+                  value={overviewOpenTasks}
                   icon={ListChecks}
                   tone="amber"
+                />
+                <StatCard
+                  label="Tasks Completed"
+                  value={taskSummary.completed ?? 0}
+                  icon={CheckSquare}
+                  tone="electric"
                 />
                 <StatCard
                   label="Active Projects"
@@ -672,17 +725,57 @@ export default function EmployeeDashboard() {
               </div>
 
               <div className="grid gap-6 lg:grid-cols-2">
-                {/* Student Submissions Needing Review */}
+                <div className="portal-card p-5 sm:p-6">
+                  <h2 className="text-base font-bold text-white">
+                    Employment Details
+                  </h2>
+                  <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                    <div className="portal-inset p-3.5">
+                      <dt className="text-[11px] font-bold uppercase tracking-wider text-white/45">
+                        Designation
+                      </dt>
+                      <dd className="mt-1 font-semibold text-white">
+                        {profile?.designation}
+                      </dd>
+                    </div>
+                    <div className="portal-inset p-3.5">
+                      <dt className="text-[11px] font-bold uppercase tracking-wider text-white/45">
+                        Department
+                      </dt>
+                      <dd className="mt-1 font-semibold text-white">
+                        {profile?.department}
+                      </dd>
+                    </div>
+                    <div className="portal-inset p-3.5">
+                      <dt className="text-[11px] font-bold uppercase tracking-wider text-white/45">
+                        Reporting Manager
+                      </dt>
+                      <dd className="mt-1 font-semibold text-white">
+                        {profile?.reportingManager?.fullName ||
+                          "Leadership Team"}
+                      </dd>
+                    </div>
+                    <div className="portal-inset p-3.5">
+                      <dt className="text-[11px] font-bold uppercase tracking-wider text-white/45">
+                        Joining Date
+                      </dt>
+                      <dd className="mt-1 font-semibold text-cyan">
+                        {fmtDate(profile?.joiningDate)}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
                 <div className="portal-card p-5 sm:p-6">
                   <div className="flex items-center justify-between gap-3">
                     <h2 className="flex items-center gap-2 text-base font-bold text-white">
-                      <ClipboardList className="h-4 w-4 text-cyan" />
-                      <span>Submissions Awaiting Review</span>
+                      <CheckSquare className="h-4 w-4 text-cyan" />
+                      <span>My Recent Tasks</span>
                     </h2>
-                    {studentTasks.length > 0 && (
+                    {recentTasks.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setActiveTab("studentTasks")}
+                        onClick={() => setActiveTab("tasks")}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-cyan hover:text-white"
                       >
                         <span>All tasks</span>
@@ -691,82 +784,13 @@ export default function EmployeeDashboard() {
                     )}
                   </div>
 
-                  {submittedForReview.length === 0 ? (
+                  {recentTasks.length === 0 ? (
                     <p className="mt-5 rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-white/50">
-                      No student submissions pending review right now.
+                      No tasks assigned yet.
                     </p>
                   ) : (
                     <ul className="mt-4 space-y-2.5">
-                      {submittedForReview.slice(0, 4).map((t) => (
-                        <li
-                          key={t._id}
-                          className="portal-inset flex flex-wrap items-center justify-between gap-3 p-3.5"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold text-white">
-                              {t.title}
-                            </p>
-                            <p className="mt-0.5 truncate text-xs text-white/55">
-                              {t.assignedStudent?.fullName} (
-                              {t.assignedStudent?.studentId})
-                            </p>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleApproveStudentTask(t._id)}
-                              className="rounded-lg bg-cyan px-2.5 py-1.5 text-xs font-bold text-[#05070C]"
-                            >
-                              Approve
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setRevisionModal({
-                                  taskId: t._id,
-                                  title: t.title,
-                                  comments: "",
-                                })
-                              }
-                              className="rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-white hover:bg-white/5"
-                            >
-                              Revise
-                            </button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                {/* My Upcoming Tasks */}
-                <div className="portal-card p-5 sm:p-6">
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className="flex items-center gap-2 text-base font-bold text-white">
-                      <CheckSquare className="h-4 w-4 text-cyan" />
-                      <span>My Upcoming Tasks</span>
-                    </h2>
-                    {tasks.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("tasks")}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-cyan hover:text-white"
-                      >
-                        <span>View all</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-
-                  {upcomingMyTasks.length === 0 ? (
-                    <p className="mt-5 rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-white/50">
-                      {tasks.length === 0
-                        ? "No tasks assigned yet."
-                        : "You are all caught up!"}
-                    </p>
-                  ) : (
-                    <ul className="mt-4 space-y-2.5">
-                      {upcomingMyTasks.map((t) => {
+                      {recentTasks.slice(0, 4).map((t) => {
                         const due = dueInfo(t);
                         return (
                           <li
@@ -798,13 +822,17 @@ export default function EmployeeDashboard() {
                                 </p>
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => openTaskModal(t)}
-                              className="portal-btn-primary portal-btn-xs shrink-0"
-                            >
-                              Update
-                            </button>
+                            {t.status !== "completed" ? (
+                              <button
+                                type="button"
+                                onClick={() => openTaskModal(t)}
+                                className="portal-btn-primary portal-btn-xs shrink-0"
+                              >
+                                Update
+                              </button>
+                            ) : (
+                              <StatusBadge status={t.status} />
+                            )}
                           </li>
                         );
                       })}
@@ -812,54 +840,12 @@ export default function EmployeeDashboard() {
                   )}
                 </div>
               </div>
-
-              {/* Employment Details */}
-              <div className="portal-card p-5 sm:p-6">
-                <h2 className="text-base font-bold text-white">
-                  Employment Details
-                </h2>
-                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="portal-inset p-3.5">
-                    <dt className="text-[11px] font-bold uppercase tracking-wider text-white/45">
-                      Designation
-                    </dt>
-                    <dd className="mt-1 font-semibold text-white">
-                      {profile?.designation}
-                    </dd>
-                  </div>
-                  <div className="portal-inset p-3.5">
-                    <dt className="text-[11px] font-bold uppercase tracking-wider text-white/45">
-                      Department
-                    </dt>
-                    <dd className="mt-1 font-semibold text-white">
-                      {profile?.department}
-                    </dd>
-                  </div>
-                  <div className="portal-inset p-3.5">
-                    <dt className="text-[11px] font-bold uppercase tracking-wider text-white/45">
-                      Reporting Manager
-                    </dt>
-                    <dd className="mt-1 font-semibold text-white">
-                      {profile?.reportingManager?.fullName || "Leadership Team"}
-                    </dd>
-                  </div>
-                  <div className="portal-inset p-3.5">
-                    <dt className="text-[11px] font-bold uppercase tracking-wider text-white/45">
-                      Joining Date
-                    </dt>
-                    <dd className="mt-1 font-semibold text-cyan">
-                      {fmtDate(profile?.joiningDate)}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
             </>
           )}
 
           {/* ──────────────────── ASSIGNED STUDENTS ──────────────────── */}
           {activeTab === "students" && (
             <div className="space-y-5">
-              {/* Filter & Search Bar */}
               <div className="portal-card flex flex-wrap items-center justify-between gap-3 p-4">
                 <label className="relative min-w-[14rem] flex-1">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
@@ -959,7 +945,6 @@ export default function EmployeeDashboard() {
                                 </span>
                               </div>
 
-                              {/* Progress Bar */}
                               <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                                 <div
                                   className="h-full rounded-full bg-gradient-to-r from-electric to-cyan transition-all duration-500"
@@ -1651,7 +1636,7 @@ export default function EmployeeDashboard() {
           <div className="portal-modal relative z-10 w-full max-w-md space-y-4 p-6">
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
-                <AlertTriangle className="h-5 w-5" />
+                <AlertCircle className="h-5 w-5" />
               </span>
               <div>
                 <h3 className="text-lg font-bold text-white">
@@ -1726,157 +1711,176 @@ export default function EmployeeDashboard() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveStudentProgress} className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="text-xs text-white/75">
-                    Progress ({progressForm.overallProgressPercentage}%)
-                  </label>
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    value={progressForm.overallProgressPercentage}
-                    onChange={(e) =>
-                      setProgressForm((p) => ({
-                        ...p,
-                        overallProgressPercentage: e.target.value,
-                      }))
-                    }
-                    className="mt-2.5 w-full accent-cyan"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-white/75">Stage</label>
-                  <select
-                    value={progressForm.completionStatus}
-                    onChange={(e) =>
-                      setProgressForm((p) => ({
-                        ...p,
-                        completionStatus: e.target.value,
-                      }))
-                    }
-                    className="portal-input mt-1 w-full px-3 py-2 text-sm"
-                  >
-                    <option value="not_started">Not Started</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="pending_review">Pending Review</option>
-                  </select>
-                </div>
+            {progressLoading && !progressData ? (
+              <div className="flex items-center gap-2 py-8 text-xs text-white/60">
+                <Loader2 className="h-4 w-4 animate-spin text-cyan" />
+                <span>Loading progress…</span>
               </div>
-              <textarea
-                rows={2}
-                placeholder="Mentor feedback..."
-                value={progressForm.adminFeedback}
-                onChange={(e) =>
-                  setProgressForm((p) => ({
-                    ...p,
-                    adminFeedback: e.target.value,
-                  }))
-                }
-                className="portal-input w-full px-3 py-2 text-sm"
-              />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="submit"
-                  disabled={progressSaving}
-                  className="portal-btn-primary portal-btn-sm"
+            ) : (
+              <>
+                <form
+                  onSubmit={handleSaveStudentProgress}
+                  className="space-y-3"
                 >
-                  {progressSaving ? "Saving…" : "Save Progress"}
-                </button>
-                {progressData?.progress?.completionStatus !== "completed" && (
-                  <button
-                    type="button"
-                    disabled={completingStudentId === progressStudent._id}
-                    onClick={() =>
-                      setConfirmCompleteStudent({
-                        student: progressStudent,
-                        feedbackText: progressForm.adminFeedback,
-                      })
-                    }
-                    className="rounded-xl bg-cyan px-4 py-2 text-xs font-bold text-[#05070C] disabled:opacity-60"
-                  >
-                    {completingStudentId === progressStudent._id
-                      ? "Completing & Generating…"
-                      : "Course Completed & Generate Certificate"}
-                  </button>
-                )}
-              </div>
-            </form>
-
-            <div className="border-t border-white/10 pt-4">
-              <h4 className="text-sm font-bold text-white">Milestones</h4>
-              <form
-                onSubmit={handleAddMilestone}
-                className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]"
-              >
-                <input
-                  required
-                  placeholder="Milestone title"
-                  value={milestoneForm.title}
-                  onChange={(e) =>
-                    setMilestoneForm((p) => ({ ...p, title: e.target.value }))
-                  }
-                  className="portal-input px-3 py-2 text-xs"
-                />
-                <input
-                  type="date"
-                  value={milestoneForm.dueDate}
-                  onChange={(e) =>
-                    setMilestoneForm((p) => ({ ...p, dueDate: e.target.value }))
-                  }
-                  className="portal-input px-3 py-2 text-xs"
-                />
-                <button
-                  type="submit"
-                  className="portal-btn-ghost portal-btn-sm"
-                >
-                  Add Milestone
-                </button>
-                <input
-                  placeholder="Optional milestone description..."
-                  value={milestoneForm.description}
-                  onChange={(e) =>
-                    setMilestoneForm((p) => ({
-                      ...p,
-                      description: e.target.value,
-                    }))
-                  }
-                  className="portal-input px-3 py-2 text-xs sm:col-span-3"
-                />
-              </form>
-
-              <ul className="mt-4 space-y-2">
-                {(progressData?.milestones || []).map((m) => (
-                  <li
-                    key={m._id}
-                    className="portal-inset flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-white">{m.title}</p>
-                      {m.description && (
-                        <p className="mt-0.5 text-[11px] text-white/55">
-                          {m.description}
-                        </p>
-                      )}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="text-xs text-white/75">
+                        Progress ({progressForm.overallProgressPercentage}%)
+                      </label>
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={progressForm.overallProgressPercentage}
+                        onChange={(e) =>
+                          setProgressForm((p) => ({
+                            ...p,
+                            overallProgressPercentage: e.target.value,
+                          }))
+                        }
+                        className="mt-2.5 w-full accent-cyan"
+                      />
                     </div>
-                    <select
-                      value={m.status}
-                      onChange={(e) =>
-                        handleMilestoneStatus(m._id, e.target.value)
-                      }
-                      className="rounded-lg border border-white/15 bg-[#0A0F1C] px-2 py-1 text-xs text-cyan"
+                    <div>
+                      <label className="text-xs text-white/75">Stage</label>
+                      <select
+                        value={progressForm.completionStatus}
+                        onChange={(e) =>
+                          setProgressForm((p) => ({
+                            ...p,
+                            completionStatus: e.target.value,
+                          }))
+                        }
+                        className="portal-input mt-1 w-full px-3 py-2 text-sm"
+                      >
+                        <option value="not_started">Not Started</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="pending_review">Pending Review</option>
+                      </select>
+                    </div>
+                  </div>
+                  <textarea
+                    rows={2}
+                    placeholder="Mentor feedback..."
+                    value={progressForm.adminFeedback}
+                    onChange={(e) =>
+                      setProgressForm((p) => ({
+                        ...p,
+                        adminFeedback: e.target.value,
+                      }))
+                    }
+                    className="portal-input w-full px-3 py-2 text-sm"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="submit"
+                      disabled={progressSaving}
+                      className="portal-btn-primary portal-btn-sm"
                     >
-                      <option value="pending">Pending</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="submitted">Submitted</option>
-                      <option value="completed">Completed</option>
-                      <option value="needs_revision">Needs Revision</option>
-                    </select>
-                  </li>
-                ))}
-              </ul>
-            </div>
+                      {progressSaving ? "Saving…" : "Save Progress"}
+                    </button>
+                    {progressData?.progress?.completionStatus !==
+                      "completed" && (
+                      <button
+                        type="button"
+                        disabled={completingStudentId === progressStudent._id}
+                        onClick={() =>
+                          setConfirmCompleteStudent({
+                            student: progressStudent,
+                            feedbackText: progressForm.adminFeedback,
+                          })
+                        }
+                        className="rounded-xl bg-cyan px-4 py-2 text-xs font-bold text-[#05070C] disabled:opacity-60"
+                      >
+                        {completingStudentId === progressStudent._id
+                          ? "Completing & Generating…"
+                          : "Course Completed & Generate Certificate"}
+                      </button>
+                    )}
+                  </div>
+                </form>
+
+                <div className="border-t border-white/10 pt-4">
+                  <h4 className="text-sm font-bold text-white">Milestones</h4>
+                  <form
+                    onSubmit={handleAddMilestone}
+                    className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]"
+                  >
+                    <input
+                      required
+                      placeholder="Milestone title"
+                      value={milestoneForm.title}
+                      onChange={(e) =>
+                        setMilestoneForm((p) => ({
+                          ...p,
+                          title: e.target.value,
+                        }))
+                      }
+                      className="portal-input px-3 py-2 text-xs"
+                    />
+                    <input
+                      type="date"
+                      value={milestoneForm.dueDate}
+                      onChange={(e) =>
+                        setMilestoneForm((p) => ({
+                          ...p,
+                          dueDate: e.target.value,
+                        }))
+                      }
+                      className="portal-input px-3 py-2 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="portal-btn-ghost portal-btn-sm"
+                    >
+                      Add Milestone
+                    </button>
+                    <input
+                      placeholder="Optional milestone description..."
+                      value={milestoneForm.description}
+                      onChange={(e) =>
+                        setMilestoneForm((p) => ({
+                          ...p,
+                          description: e.target.value,
+                        }))
+                      }
+                      className="portal-input px-3 py-2 text-xs sm:col-span-3"
+                    />
+                  </form>
+
+                  <ul className="mt-4 space-y-2">
+                    {(progressData?.milestones || []).map((m) => (
+                      <li
+                        key={m._id}
+                        className="portal-inset flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-white">{m.title}</p>
+                          {m.description && (
+                            <p className="mt-0.5 text-[11px] text-white/55">
+                              {m.description}
+                            </p>
+                          )}
+                        </div>
+                        <select
+                          value={m.status}
+                          onChange={(e) =>
+                            handleMilestoneStatus(m._id, e.target.value)
+                          }
+                          className="rounded-lg border border-white/15 bg-[#0A0F1C] px-2 py-1 text-xs text-cyan"
+                        >
+                          <option value="pending">Pending</option>
+                          <option value="in_progress">In Progress</option>
+                          <option value="submitted">Submitted</option>
+                          <option value="completed">Completed</option>
+                          <option value="needs_revision">Needs Revision</option>
+                        </select>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
