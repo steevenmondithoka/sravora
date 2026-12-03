@@ -110,15 +110,15 @@ const initials = (name = "") =>
 function SectionTitle({ icon: Icon, title, action }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <h2 className="flex items-center gap-2.5 text-base font-bold text-white">
+      <h2 className="flex min-w-0 items-center gap-2.5 text-base font-bold text-white">
         {Icon && (
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-electric/15 text-[#9fb0ff]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-electric/15 text-[#9fb0ff]">
             <Icon className="h-4 w-4" aria-hidden="true" />
           </span>
         )}
-        <span>{title}</span>
+        <span className="min-w-0 break-words">{title}</span>
       </h2>
-      {action}
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
@@ -305,41 +305,41 @@ export default function StudentDashboard() {
       onTabChange={setActiveTab}
     >
       {loading ? (
-        <div className="flex items-center gap-3 py-20 text-sm text-white/65">
-          <Loader2 className="h-5 w-5 animate-spin text-cyan" />
+        <div className="flex items-center justify-center gap-3 py-16 text-sm text-white/65 sm:justify-start sm:py-20">
+          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-cyan" />
           <span>Loading your internship dashboard…</span>
         </div>
       ) : error ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-5 text-sm text-red-200">
-          <AlertCircle className="h-5 w-5 shrink-0" />
-          <span>{error}</span>
+        <div className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200 sm:items-center sm:p-5">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 sm:mt-0" />
+          <span className="min-w-0 break-words">{error}</span>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="w-full min-w-0 space-y-4 overflow-x-hidden sm:space-y-6">
           {activeTab === "overview" && (
             <>
               <PortalHero
                 subtitle={`${programmeTitle}${profile?.studentId ? ` · ${profile.studentId}` : ""}`}
               >
-                <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3 pr-5">
+                <div className="flex w-full items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3 pr-5 sm:w-auto">
                   <ProgressRing
                     value={pct}
                     size={72}
                     stroke={8}
                     label="Overall progress"
                   />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-white/45">
                       Overall progress
                     </p>
-                    <p className="text-sm font-semibold capitalize text-cyan">
+                    <p className="truncate text-sm font-semibold capitalize text-cyan">
                       {statusLabel(profile?.internshipStatus) || "In progress"}
                     </p>
                   </div>
                 </div>
               </PortalHero>
 
-              <div className="portal-stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="portal-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                 <StatCard
                   label="Progress"
                   value={`${pct}%`}
@@ -366,26 +366,28 @@ export default function StudentDashboard() {
                 />
               </div>
 
-              <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-                <div className="portal-card p-6">
+              <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+                <div className="portal-card min-w-0 p-4 sm:p-6">
                   <SectionTitle icon={GraduationCap} title="Your internship" />
-                  <div className="mt-5 flex items-center gap-4">
+                  <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-electric to-cyan text-sm font-extrabold text-white">
                       {initials(mentorName || "M")}
                     </span>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="text-xs text-white/45">Assigned mentor</p>
                       <p className="truncate font-bold text-white">
                         {mentorName || "To be assigned"}
                       </p>
                     </div>
-                    <span className="portal-pill ml-auto">
-                      {profile?.internshipDomain}
-                    </span>
+                    {profile?.internshipDomain && (
+                      <span className="portal-pill max-w-full truncate sm:ml-auto">
+                        {profile.internshipDomain}
+                      </span>
+                    )}
                   </div>
 
                   <div className="mt-6">
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
                       <span className="inline-flex items-center gap-1.5 text-white/55">
                         <CalendarDays
                           className="h-3.5 w-3.5 text-cyan"
@@ -405,9 +407,11 @@ export default function StudentDashboard() {
                         style={{ width: `${timelinePct ?? 0}%` }}
                       />
                     </div>
-                    <div className="mt-2 flex justify-between text-xs text-white/55">
+                    <div className="mt-2 flex justify-between gap-3 text-xs text-white/55">
                       <span>{fmtDate(profile?.startDate)}</span>
-                      <span>{fmtDate(profile?.endDate)}</span>
+                      <span className="text-right">
+                        {fmtDate(profile?.endDate)}
+                      </span>
                     </div>
                   </div>
 
@@ -416,14 +420,14 @@ export default function StudentDashboard() {
                       <p className="text-[11px] font-bold uppercase tracking-wider text-cyan">
                         Feedback
                       </p>
-                      <p className="mt-1 text-sm leading-relaxed text-white/80">
+                      <p className="mt-1 break-words text-sm leading-relaxed text-white/80">
                         {progress.adminFeedback}
                       </p>
                     </div>
                   )}
                 </div>
 
-                <div className="portal-card p-6">
+                <div className="portal-card min-w-0 p-4 sm:p-6">
                   <SectionTitle
                     icon={ListChecks}
                     title="Up next"
@@ -432,7 +436,7 @@ export default function StudentDashboard() {
                         <button
                           type="button"
                           onClick={() => setActiveTab("progress")}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-cyan hover:text-white"
+                          className="inline-flex items-center gap-1 whitespace-nowrap py-1 text-xs font-semibold text-cyan hover:text-white"
                         >
                           <span>All tasks</span>
                           <ArrowRight
@@ -456,7 +460,7 @@ export default function StudentDashboard() {
                         return (
                           <li
                             key={t._id}
-                            className="portal-inset flex items-center gap-3 p-3.5"
+                            className="portal-inset flex items-center gap-3 p-3 sm:p-3.5"
                           >
                             <span
                               className={`h-2.5 w-2.5 shrink-0 rounded-full ${PRIORITY_DOT[t.priority] || PRIORITY_DOT.medium}`}
@@ -467,7 +471,7 @@ export default function StudentDashboard() {
                                 {t.title}
                               </p>
                               <p
-                                className={`mt-0.5 text-xs ${due?.overdue ? "text-rose-300" : "text-white/50"}`}
+                                className={`mt-0.5 truncate text-xs ${due?.overdue ? "text-rose-300" : "text-white/50"}`}
                               >
                                 {due ? due.text : statusLabel(t.status)}
                               </p>
@@ -475,7 +479,7 @@ export default function StudentDashboard() {
                             <button
                               type="button"
                               onClick={() => openTaskModal(t)}
-                              className="portal-btn-primary portal-btn-xs"
+                              className="portal-btn-primary portal-btn-xs shrink-0"
                             >
                               Update
                             </button>
@@ -490,8 +494,8 @@ export default function StudentDashboard() {
           )}
 
           {activeTab === "progress" && (
-            <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-              <div className="portal-card p-6">
+            <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+              <div className="portal-card min-w-0 p-4 sm:p-6">
                 <SectionTitle icon={Flag} title="Milestones" />
                 {milestones.length === 0 ? (
                   <p className="mt-5 rounded-xl border border-dashed border-white/10 p-5 text-center text-sm text-white/50">
@@ -502,7 +506,7 @@ export default function StudentDashboard() {
                     {milestones.map((m, i) => (
                       <li
                         key={m._id}
-                        className="relative flex gap-4 pb-6 last:pb-0"
+                        className="relative flex gap-3 pb-6 last:pb-0 sm:gap-4"
                       >
                         {i < milestones.length - 1 && (
                           <span
@@ -510,23 +514,23 @@ export default function StudentDashboard() {
                             className="absolute left-[9px] top-6 h-[calc(100%-1.5rem)] w-px bg-white/10"
                           />
                         )}
-                        <span className="relative z-10 mt-0.5 shrink-0 rounded-full bg-[#0a0f1c]">
+                        <span className="relative z-10 mt-0.5 h-5 shrink-0 rounded-full bg-[#0a0f1c]">
                           <MilestoneIcon status={m.status} />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="font-semibold text-white">
+                          <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
+                            <p className="break-words font-semibold text-white">
                               {m.title}
                             </p>
                             <StatusBadge status={m.status} />
                           </div>
                           {m.description && (
-                            <p className="mt-1 text-xs leading-relaxed text-white/60">
+                            <p className="mt-1 break-words text-xs leading-relaxed text-white/60">
                               {m.description}
                             </p>
                           )}
                           {m.feedback && (
-                            <p className="mt-2 rounded-lg border border-cyan/20 bg-cyan/[0.06] px-3 py-2 text-xs text-cyan/90">
+                            <p className="mt-2 break-words rounded-lg border border-cyan/20 bg-cyan/[0.06] px-3 py-2 text-xs text-cyan/90">
                               Mentor feedback: {m.feedback}
                             </p>
                           )}
@@ -537,11 +541,11 @@ export default function StudentDashboard() {
                 )}
               </div>
 
-              <div className="portal-card p-6">
+              <div className="portal-card min-w-0 p-4 sm:p-6">
                 <SectionTitle icon={ListChecks} title="Assigned tasks" />
                 {tasks.length > 0 && (
                   <div
-                    className="mt-4 flex flex-wrap gap-2"
+                    className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     role="tablist"
                     aria-label="Filter tasks"
                   >
@@ -557,7 +561,7 @@ export default function StudentDashboard() {
                         role="tab"
                         aria-selected={taskFilter === id}
                         onClick={() => setTaskFilter(id)}
-                        className={`rounded-full border px-3.5 py-1 text-xs font-semibold transition ${
+                        className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                           taskFilter === id
                             ? "border-electric bg-electric text-white"
                             : "border-white/15 text-white/60 hover:border-white/35 hover:text-white"
@@ -582,18 +586,18 @@ export default function StudentDashboard() {
                     {filteredTasks.map((t) => {
                       const due = dueLabel(t);
                       return (
-                        <li key={t._id} className="portal-inset p-4">
-                          <div className="flex items-start justify-between gap-3">
+                        <li key={t._id} className="portal-inset p-3.5 sm:p-4">
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div className="flex min-w-0 items-start gap-2.5">
                               <span
                                 className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${PRIORITY_DOT[t.priority] || PRIORITY_DOT.medium}`}
                                 title={`${t.priority} priority`}
                               />
                               <div className="min-w-0">
-                                <p className="font-semibold text-white">
+                                <p className="break-words font-semibold text-white">
                                   {t.title}
                                 </p>
-                                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
                                   <StatusBadge status={t.status} />
                                   <span className="capitalize text-white/45">
                                     {t.priority} priority
@@ -603,7 +607,7 @@ export default function StudentDashboard() {
                                       className={`inline-flex items-center gap-1 ${due.overdue ? "text-rose-300" : "text-white/45"}`}
                                     >
                                       <Clock
-                                        className="h-3 w-3"
+                                        className="h-3 w-3 shrink-0"
                                         aria-hidden="true"
                                       />
                                       {due.text}
@@ -616,19 +620,19 @@ export default function StudentDashboard() {
                               <button
                                 type="button"
                                 onClick={() => openTaskModal(t)}
-                                className="portal-btn-primary portal-btn-xs shrink-0"
+                                className="portal-btn-primary portal-btn-xs w-full shrink-0 sm:w-auto"
                               >
                                 Update
                               </button>
                             )}
                           </div>
                           {t.description && (
-                            <p className="mt-3 text-xs leading-relaxed text-white/60">
+                            <p className="mt-3 break-words text-xs leading-relaxed text-white/60">
                               {t.description}
                             </p>
                           )}
                           {t.reviewComments && (
-                            <p className="mt-3 rounded-lg border border-cyan/20 bg-cyan/[0.06] px-3 py-2 text-xs text-cyan/90">
+                            <p className="mt-3 break-words rounded-lg border border-cyan/20 bg-cyan/[0.06] px-3 py-2 text-xs text-cyan/90">
                               Review: {t.reviewComments}
                             </p>
                           )}
@@ -642,10 +646,10 @@ export default function StudentDashboard() {
           )}
 
           {activeTab === "certificates" && (
-            <div className="portal-card p-6">
+            <div className="portal-card min-w-0 p-4 sm:p-6">
               <SectionTitle icon={Award} title="Official certificates" />
               {certificates.length === 0 ? (
-                <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
+                <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-white/10 px-4 py-10 text-center sm:px-6 sm:py-12">
                   <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-electric/15 text-[#9fb0ff]">
                     <Award className="h-7 w-7" aria-hidden="true" />
                   </span>
@@ -658,14 +662,14 @@ export default function StudentDashboard() {
                   </p>
                 </div>
               ) : (
-                <div className="mt-5 grid gap-5 md:grid-cols-2">
+                <div className="mt-5 grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
                   {certificates.map((cert) => (
                     <div
                       key={cert._id}
-                      className="portal-inset overflow-hidden"
+                      className="portal-inset min-w-0 overflow-hidden"
                     >
-                      <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-electric/20 to-cyan/10 p-5">
-                        <div className="min-w-0">
+                      <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-electric/20 to-cyan/10 p-4 sm:p-5">
+                        <div className="min-w-0 flex-1">
                           <span
                             className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
                               cert.certificateStatus === "Issued"
@@ -675,10 +679,10 @@ export default function StudentDashboard() {
                           >
                             {cert.certificateStatus}
                           </span>
-                          <h3 className="mt-2 text-base font-bold text-white">
+                          <h3 className="mt-2 break-words text-base font-bold text-white">
                             {cert.programmeTitle}
                           </h3>
-                          <p className="mt-1 font-mono text-xs text-white/70">
+                          <p className="mt-1 break-all font-mono text-xs text-white/70">
                             ID: {cert.certificateId}
                           </p>
                           <p className="mt-1 text-xs text-white/50">
@@ -689,16 +693,16 @@ export default function StudentDashboard() {
                           <img
                             src={cert.qrCodeDataUrl}
                             alt={`QR code for ${cert.certificateId}`}
-                            className="h-20 w-20 shrink-0 rounded-lg border border-white/15 bg-white p-1"
+                            className="h-16 w-16 shrink-0 rounded-lg border border-white/15 bg-white p-1 sm:h-20 sm:w-20"
                           />
                         )}
                       </div>
-                      <div className="flex flex-wrap gap-2 p-4">
+                      <div className="flex flex-col gap-2 p-4 sm:flex-row sm:flex-wrap">
                         {cert.certificateStatus === "Issued" && (
                           <button
                             type="button"
                             onClick={() => handleDownloadCertificate(cert._id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-electric px-3.5 py-2 text-xs font-semibold text-white"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-electric px-3.5 py-2.5 text-xs font-semibold text-white sm:py-2"
                           >
                             <Download className="h-3.5 w-3.5" />
                             <span>Download PDF</span>
@@ -709,7 +713,7 @@ export default function StudentDashboard() {
                           onClick={() =>
                             handleCopy(cert.verificationUrl, cert._id)
                           }
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3.5 py-2 text-xs font-semibold text-white/85 hover:bg-white/5"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/15 px-3.5 py-2.5 text-xs font-semibold text-white/85 hover:bg-white/5 sm:py-2"
                         >
                           {copiedId === cert._id ? (
                             <Check className="h-3.5 w-3.5 text-cyan" />
@@ -724,7 +728,7 @@ export default function StudentDashboard() {
                         </button>
                         <Link
                           to={`/verify-certificate?id=${encodeURIComponent(cert.certificateId)}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3.5 py-2 text-xs font-semibold text-cyan hover:bg-white/5"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/15 px-3.5 py-2.5 text-xs font-semibold text-cyan hover:bg-white/5 sm:py-2"
                         >
                           <span>Verify</span>
                           <ExternalLink className="h-3.5 w-3.5" />
@@ -738,55 +742,56 @@ export default function StudentDashboard() {
           )}
 
           {activeTab === "profile" && (
-            <div className="grid gap-6 lg:grid-cols-[0.7fr_1.3fr]">
-              <div className="portal-card flex flex-col items-center p-7 text-center">
+            <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[0.7fr_1.3fr]">
+              <div className="portal-card flex min-w-0 flex-col items-center p-5 text-center sm:p-7">
                 <span className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-electric to-cyan text-2xl font-extrabold text-white">
                   {initials(user?.fullName)}
                 </span>
-                <h2 className="mt-4 text-lg font-bold text-white">
+                <h2 className="mt-4 max-w-full break-words text-lg font-bold text-white">
                   {user?.fullName}
                 </h2>
                 {user?.email && (
-                  <p className="mt-1 inline-flex items-center gap-1.5 break-all text-xs text-white/55">
+                  <p className="mt-1 inline-flex max-w-full items-center gap-1.5 break-all text-xs text-white/55">
                     <Mail
                       className="h-3.5 w-3.5 shrink-0 text-cyan"
                       aria-hidden="true"
                     />
-                    {user.email}
+                    <span className="min-w-0">{user.email}</span>
                   </p>
                 )}
                 <dl className="mt-6 w-full space-y-3 border-t border-white/10 pt-5 text-left text-sm">
                   <div className="flex justify-between gap-3">
-                    <dt className="text-white/45">Student ID</dt>
-                    <dd className="font-mono font-bold text-cyan">
+                    <dt className="shrink-0 text-white/45">Student ID</dt>
+                    <dd className="min-w-0 break-all text-right font-mono font-bold text-cyan">
                       {profile?.studentId}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-white/45">Programme</dt>
-                    <dd className="text-right font-semibold text-white">
+                    <dt className="shrink-0 text-white/45">Programme</dt>
+                    <dd className="min-w-0 break-words text-right font-semibold text-white">
                       {programmeTitle}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-white/45">Status</dt>
-                    <dd className="font-semibold capitalize text-cyan">
+                    <dt className="shrink-0 text-white/45">Status</dt>
+                    <dd className="min-w-0 text-right font-semibold capitalize text-cyan">
                       {statusLabel(profile?.internshipStatus)}
                     </dd>
                   </div>
                 </dl>
               </div>
 
-              <div className="portal-card p-6">
+              <div className="portal-card min-w-0 p-4 sm:p-6">
                 <SectionTitle icon={User} title="Personal & academic details" />
                 <form onSubmit={handleProfileUpdate} className="mt-5 space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="min-w-0">
                       <label className="text-xs font-semibold text-white/75">
                         Phone
                       </label>
                       <input
                         type="text"
+                        inputMode="tel"
                         value={profileForm.phone}
                         onChange={(e) =>
                           setProfileForm((p) => ({
@@ -794,10 +799,10 @@ export default function StudentDashboard() {
                             phone: e.target.value,
                           }))
                         }
-                        className="mt-1 w-full portal-input px-3.5 py-2.5 text-sm"
+                        className="mt-1 w-full portal-input px-3.5 py-2.5 text-base sm:text-sm"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="text-xs font-semibold text-white/75">
                         Academic year
                       </label>
@@ -810,11 +815,11 @@ export default function StudentDashboard() {
                             academicYear: e.target.value,
                           }))
                         }
-                        className="mt-1 w-full portal-input px-3.5 py-2.5 text-sm"
+                        className="mt-1 w-full portal-input px-3.5 py-2.5 text-base sm:text-sm"
                       />
                     </div>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="text-xs font-semibold text-white/75">
                       College / University
                     </label>
@@ -827,10 +832,10 @@ export default function StudentDashboard() {
                           college: e.target.value,
                         }))
                       }
-                      className="mt-1 w-full portal-input px-3.5 py-2.5 text-sm"
+                      className="mt-1 w-full portal-input px-3.5 py-2.5 text-base sm:text-sm"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="text-xs font-semibold text-white/75">
                       Degree
                     </label>
@@ -843,15 +848,18 @@ export default function StudentDashboard() {
                           degree: e.target.value,
                         }))
                       }
-                      className="mt-1 w-full portal-input px-3.5 py-2.5 text-sm"
+                      className="mt-1 w-full portal-input px-3.5 py-2.5 text-base sm:text-sm"
                     />
                   </div>
                   {profileMsg && (
-                    <p className="text-xs font-semibold text-cyan">
+                    <p className="break-words text-xs font-semibold text-cyan">
                       {profileMsg}
                     </p>
                   )}
-                  <button type="submit" className="portal-btn-primary">
+                  <button
+                    type="submit"
+                    className="portal-btn-primary w-full sm:w-auto"
+                  >
                     Save changes
                   </button>
                 </form>
@@ -862,16 +870,16 @@ export default function StudentDashboard() {
       )}
 
       {taskModal && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4">
           <div
             onClick={() => setTaskModal(null)}
             className="fixed inset-0 bg-black/80 backdrop-blur-sm"
           />
           <form
             onSubmit={handleTaskSubmit}
-            className="relative z-10 w-full max-w-md space-y-4 portal-modal p-6"
+            className="portal-modal relative z-10 max-h-[92vh] w-full max-w-md space-y-4 overflow-y-auto rounded-b-none p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-h-[90vh] sm:rounded-b-[inherit] sm:p-6"
           >
-            <h3 className="text-lg font-bold text-white">
+            <h3 className="break-words text-base font-bold text-white sm:text-lg">
               Update Task: {taskModal.title}
             </h3>
             <div>
@@ -881,7 +889,7 @@ export default function StudentDashboard() {
               <select
                 value={taskStatus}
                 onChange={(e) => setTaskStatus(e.target.value)}
-                className="mt-1 w-full portal-input px-3 py-2 text-sm"
+                className="mt-1 w-full portal-input px-3 py-2.5 text-base sm:py-2 sm:text-sm"
               >
                 <option value="in_progress">In Progress</option>
                 <option value="submitted">Submit Completed Work</option>
@@ -895,7 +903,7 @@ export default function StudentDashboard() {
                 rows={3}
                 value={taskSummary}
                 onChange={(e) => setTaskSummary(e.target.value)}
-                className="mt-1 w-full portal-input px-3 py-2 text-sm"
+                className="mt-1 w-full portal-input px-3 py-2 text-base sm:text-sm"
               />
             </div>
             <div>
@@ -907,21 +915,21 @@ export default function StudentDashboard() {
                 value={taskUrl}
                 onChange={(e) => setTaskUrl(e.target.value)}
                 placeholder="https://..."
-                className="mt-1 w-full portal-input px-3 py-2 text-sm"
+                className="mt-1 w-full portal-input px-3 py-2.5 text-base sm:py-2 sm:text-sm"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={() => setTaskModal(null)}
-                className="portal-btn-ghost portal-btn-sm/80"
+                className="portal-btn-ghost portal-btn-sm w-full sm:w-auto"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={taskSaving}
-                className="portal-btn-primary portal-btn-sm"
+                className="portal-btn-primary portal-btn-sm w-full sm:w-auto"
               >
                 {taskSaving ? "Saving…" : "Submit"}
               </button>
