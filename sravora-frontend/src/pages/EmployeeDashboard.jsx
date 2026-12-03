@@ -550,10 +550,11 @@ export default function EmployeeDashboard() {
     }
   };
 
-  const taskSummary = overviewData?.taskSummary ?? {};
+  const overviewTaskSummary = overviewData?.taskSummary ?? {};
   const recentTasks = overviewData?.recentTasks ?? [];
   const overviewOpenTasks =
-    (taskSummary.pending ?? 0) + (taskSummary.inProgress ?? 0);
+    (overviewTaskSummary.pending ?? 0) +
+    (overviewTaskSummary.inProgress ?? 0);
 
   const mentorCohorts = useMemo(
     () => studentGroups.filter((g) => g.programmeId),
@@ -712,7 +713,7 @@ export default function EmployeeDashboard() {
                 />
                 <StatCard
                   label="Tasks Completed"
-                  value={taskSummary.completed ?? 0}
+                  value={overviewTaskSummary.completed ?? 0}
                   icon={CheckSquare}
                   tone="electric"
                 />
