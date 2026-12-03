@@ -34,10 +34,10 @@ import { ProgressRing } from "../components/ui/PortalUI.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { apiRequest } from "../services/apiClient.js";
 
-/* Endpoint the photo is uploaded to (multipart field name: "avatar").
-   Change this if your backend uses a different route. */
-const AVATAR_ENDPOINT = "/students/me/avatar";
-const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+/* Existing backend route: POST /api/auth/me/avatar (multipart field "avatar"),
+   DELETE /api/auth/me/avatar to remove. Max 5 MB, PNG / JPG / JPEG / WEBP. */
+const AVATAR_ENDPOINT = "/auth/me/avatar";
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
 const tabs = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -223,7 +223,7 @@ function FieldLabel({ icon: Icon, children }) {
 
 export default function StudentDashboard() {
   useSeo("Student Dashboard", "SRAVORA Technologies Student Portal.");
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [activeTab, setActiveTab] = useState("overview");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -299,12 +299,18 @@ export default function StudentDashboard() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setAvatarMsg({ type: "error", text: "Please choose an image file." });
+    if (!/\.(png|jpe?g|webp)$/i.test(file.name)) {
+      setAvatarMsg({
+        type: "error",
+        text: "Please upload a PNG, JPG, JPEG, or WEBP image.",
+      });
       return;
     }
     if (file.size > AVATAR_MAX_BYTES) {
-      setAvatarMsg({ type: "error", text: "Image must be 2 MB or smaller." });
+      setAvatarMsg({
+        type: "error",
+        text: "Profile picture must be 5 MB or smaller.",
+      });
       return;
     }
     setAvatarMsg({ type: "", text: "" });
@@ -313,14 +319,37 @@ export default function StudentDashboard() {
     try {
       const formData = new FormData();
       formData.append("avatar", file);
-      await apiRequest(AVATAR_ENDPOINT, { method: "PATCH", body: formData });
+      await apiRequest(AVATAR_ENDPOINT, {
+        method: "POST",
+        body: formData,
+        isFormData: true,
+      });
+      await refreshUser();
+      setAvatarPreview("");
       setAvatarMsg({ type: "success", text: "Profile photo updated." });
-      loadDashboard();
     } catch (err) {
       setAvatarPreview("");
       setAvatarMsg({
         type: "error",
         text: err.userMessage || "Could not upload photo. Try again.",
+      });
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setAvatarMsg({ type: "", text: "" });
+    setAvatarUploading(true);
+    try {
+      await apiRequest(AVATAR_ENDPOINT, { method: "DELETE" });
+      await refreshUser();
+      setAvatarPreview("");
+      setAvatarMsg({ type: "success", text: "Profile photo removed." });
+    } catch (err) {
+      setAvatarMsg({
+        type: "error",
+        text: err.userMessage || "Could not remove photo. Try again.",
       });
     } finally {
       setAvatarUploading(false);
@@ -390,13 +419,7 @@ export default function StudentDashboard() {
     (c) => c.certificateStatus === "Issued",
   ).length;
 
-  const avatarUrl =
-    avatarPreview ||
-    profile?.profileImage ||
-    profile?.avatar ||
-    user?.avatar ||
-    user?.profileImage ||
-    "";
+  const avatarUrl = avatarPreview || user?.avatarUrl || "";
 
   const upcomingTasks = useMemo(
     () =>
@@ -1105,8 +1128,18 @@ export default function StudentDashboard() {
                       {avatarUploading ? "Uploading…" : "Upload new photo"}
                     </span>
                   </button>
+                  {user?.avatarUrl && !avatarPreview && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveAvatar}
+                      disabled={avatarUploading}
+                      className="mt-2 text-xs font-semibold text-rose-300 hover:text-rose-200 disabled:opacity-60"
+                    >
+                      Remove photo
+                    </button>
+                  )}
                   <p className="mt-2 text-[11px] text-white/40">
-                    JPG, PNG or WebP · up to 2 MB
+                    JPG, PNG or WebP · up to 5 MB
                   </p>
                   {avatarMsg.text && (
                     <p
