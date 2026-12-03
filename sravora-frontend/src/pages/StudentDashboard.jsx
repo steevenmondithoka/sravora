@@ -123,6 +123,20 @@ function SectionTitle({ icon: Icon, title, action }) {
   );
 }
 
+function InfoTile({ icon: Icon, label, children, className = "" }) {
+  return (
+    <div className={`portal-inset min-w-0 p-3.5 ${className}`}>
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
+        <Icon className="h-3.5 w-3.5 shrink-0 text-cyan" aria-hidden="true" />
+        <span className="truncate">{label}</span>
+      </p>
+      <div className="mt-1.5 break-words text-sm font-semibold text-white">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function StudentDashboard() {
   useSeo("Student Dashboard", "SRAVORA Technologies Student Portal.");
   const { user } = useAuth();
@@ -296,6 +310,7 @@ export default function StudentDashboard() {
     profile?.internshipProgramme?.title ||
     `${profile?.internshipDomain || "Internship"} Programme`;
   const mentorName = profile?.assignedMentor?.fullName;
+  const mentorEmail = profile?.assignedMentor?.email;
 
   return (
     <PortalShell
@@ -366,40 +381,77 @@ export default function StudentDashboard() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+              <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-2">
+                {/* ---------- Internship card ---------- */}
                 <div className="portal-card min-w-0 p-4 sm:p-6">
                   <SectionTitle icon={GraduationCap} title="Your internship" />
-                  <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-electric to-cyan text-sm font-extrabold text-white">
-                      {initials(mentorName || "M")}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs text-white/45">Assigned mentor</p>
-                      <p className="truncate font-bold text-white">
-                        {mentorName || "To be assigned"}
-                      </p>
+
+                  {/* Mentor */}
+                  <div className="mt-5 rounded-2xl border border-white/10 bg-gradient-to-br from-electric/15 via-white/[0.03] to-cyan/10 p-4">
+                    <div className="flex items-center gap-3.5">
+                      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-electric to-cyan text-base font-extrabold text-white shadow-lg">
+                        {initials(mentorName || "M")}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-white/45">
+                          Assigned mentor
+                        </p>
+                        <p className="mt-0.5 break-words text-base font-bold leading-snug text-white">
+                          {mentorName || "To be assigned"}
+                        </p>
+                        {mentorEmail && (
+                          <a
+                            href={`mailto:${mentorEmail}`}
+                            className="mt-1 inline-flex max-w-full items-start gap-1.5 break-all text-xs text-cyan hover:text-white"
+                          >
+                            <Mail
+                              className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0">{mentorEmail}</span>
+                          </a>
+                        )}
+                      </div>
                     </div>
                     {profile?.internshipDomain && (
-                      <span className="portal-pill max-w-full truncate sm:ml-auto">
-                        {profile.internshipDomain}
-                      </span>
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3.5">
+                        <span className="text-xs text-white/45">Domain</span>
+                        <span className="portal-pill max-w-full break-words">
+                          {profile.internshipDomain}
+                        </span>
+                      </div>
                     )}
                   </div>
 
-                  <div className="mt-6">
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-                      <span className="inline-flex items-center gap-1.5 text-white/55">
-                        <CalendarDays
-                          className="h-3.5 w-3.5 text-cyan"
-                          aria-hidden="true"
-                        />
-                        Programme timeline
+                  {/* Programme facts */}
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <InfoTile icon={CalendarDays} label="Starts">
+                      {fmtDate(profile?.startDate)}
+                    </InfoTile>
+                    <InfoTile icon={Flag} label="Ends">
+                      {fmtDate(profile?.endDate)}
+                    </InfoTile>
+                    <InfoTile
+                      icon={CircleDot}
+                      label="Status"
+                      className="col-span-2 sm:col-span-1"
+                    >
+                      <span className="capitalize text-cyan">
+                        {statusLabel(profile?.internshipStatus) ||
+                          "In progress"}
                       </span>
-                      {timelinePct !== null && (
-                        <span className="font-semibold text-white/70">
-                          {timelinePct}% of time elapsed
-                        </span>
-                      )}
+                    </InfoTile>
+                  </div>
+
+                  {/* Timeline */}
+                  <div className="mt-5">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+                      <span className="text-white/55">Programme timeline</span>
+                      <span className="font-semibold text-white/70">
+                        {timelinePct !== null
+                          ? `${timelinePct}% of time elapsed`
+                          : "Dates to be announced"}
+                      </span>
                     </div>
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
                       <div
@@ -407,16 +459,10 @@ export default function StudentDashboard() {
                         style={{ width: `${timelinePct ?? 0}%` }}
                       />
                     </div>
-                    <div className="mt-2 flex justify-between gap-3 text-xs text-white/55">
-                      <span>{fmtDate(profile?.startDate)}</span>
-                      <span className="text-right">
-                        {fmtDate(profile?.endDate)}
-                      </span>
-                    </div>
                   </div>
 
                   {progress?.adminFeedback && (
-                    <div className="mt-6 rounded-xl border border-cyan/20 bg-cyan/[0.06] p-4">
+                    <div className="mt-5 rounded-xl border border-cyan/20 bg-cyan/[0.06] p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-cyan">
                         Feedback
                       </p>
@@ -427,6 +473,7 @@ export default function StudentDashboard() {
                   )}
                 </div>
 
+                {/* ---------- Up next card ---------- */}
                 <div className="portal-card min-w-0 p-4 sm:p-6">
                   <SectionTitle
                     icon={ListChecks}
@@ -454,32 +501,37 @@ export default function StudentDashboard() {
                         : "You are all caught up. Great work!"}
                     </p>
                   ) : (
-                    <ul className="mt-4 space-y-2.5">
+                    <ul className="mt-4 space-y-3">
                       {upcomingTasks.map((t) => {
                         const due = dueLabel(t);
                         return (
-                          <li
-                            key={t._id}
-                            className="portal-inset flex items-center gap-3 p-3 sm:p-3.5"
-                          >
-                            <span
-                              className={`h-2.5 w-2.5 shrink-0 rounded-full ${PRIORITY_DOT[t.priority] || PRIORITY_DOT.medium}`}
-                              title={`${t.priority} priority`}
-                            />
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-semibold text-white">
-                                {t.title}
-                              </p>
-                              <p
-                                className={`mt-0.5 truncate text-xs ${due?.overdue ? "text-rose-300" : "text-white/50"}`}
-                              >
-                                {due ? due.text : statusLabel(t.status)}
-                              </p>
+                          <li key={t._id} className="portal-inset p-3.5">
+                            <div className="flex items-start gap-2.5">
+                              <span
+                                className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${PRIORITY_DOT[t.priority] || PRIORITY_DOT.medium}`}
+                                title={`${t.priority} priority`}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="break-words text-sm font-semibold text-white">
+                                  {t.title}
+                                </p>
+                                <p
+                                  className={`mt-0.5 flex items-center gap-1 text-xs ${due?.overdue ? "text-rose-300" : "text-white/50"}`}
+                                >
+                                  <Clock
+                                    className="h-3 w-3 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="capitalize">
+                                    {due ? due.text : statusLabel(t.status)}
+                                  </span>
+                                </p>
+                              </div>
                             </div>
                             <button
                               type="button"
                               onClick={() => openTaskModal(t)}
-                              className="portal-btn-primary portal-btn-xs shrink-0"
+                              className="portal-btn-primary portal-btn-xs mt-3 w-full"
                             >
                               Update
                             </button>
