@@ -9,6 +9,13 @@ import { generateUniqueModelId } from "../utils/idGenerator.js";
 import {
   sendEmail,
   wrapTemplate,
+  escapeHtml,
+  emailDetails,
+  emailParagraph,
+  emailMessageBox,
+  emailNotice,
+  emailStrong,
+  EMAIL_LINK_COLOR,
   sendCareerApplicationStatusEmail,
 } from "../services/emailService.js";
 import { recordAudit } from "../services/auditService.js";
@@ -158,27 +165,58 @@ export const submitCareerApplication = asyncHandler(async (req, res) => {
     status: "Pending",
   });
 
+  const safeEmail = escapeHtml(application.email);
+  const safeLink = /^https?:\/\//i.test(application.portfolioLink || "")
+    ? escapeHtml(application.portfolioLink)
+    : "";
+
   const adminHtml = wrapTemplate(
-    `New Full-Time Career Application (${application.applicationRefId})`,
+    `New career application`,
     `
-      <p><strong>Applicant:</strong> ${application.applicantName}</p>
-      <p><strong>Email:</strong> ${application.email}</p>
-      <p><strong>Phone:</strong> ${application.phone || "Not provided"}</p>
-      <p><strong>Role:</strong> ${application.role}</p>
-      ${application.portfolioLink ? `<p><strong>Link:</strong> <a href="${application.portfolioLink}">${application.portfolioLink}</a></p>` : ""}
-      <p><strong>About:</strong></p>
-      <p style="white-space:pre-line;background:#05070C;padding:14px;border-radius:8px;border:1px solid #1E293B;">${application.message}</p>
+      ${emailDetails("Applicant", [
+        ["Reference ID", escapeHtml(application.applicationRefId)],
+        ["Name", escapeHtml(application.applicantName)],
+        [
+          "Email",
+          `<a href="mailto:${safeEmail}" style="color:${EMAIL_LINK_COLOR};text-decoration:none;">${safeEmail}</a>`,
+        ],
+        ["Phone", escapeHtml(application.phone || "Not provided")],
+        ["Role", escapeHtml(application.role)],
+        [
+          "Link",
+          safeLink
+            ? `<a href="${safeLink}" style="color:${EMAIL_LINK_COLOR};text-decoration:none;">${safeLink}</a>`
+            : "",
+        ],
+      ])}
+      ${emailParagraph(emailStrong("About the applicant"))}
+      ${emailMessageBox(escapeHtml(application.message))}
+      ${emailNotice("Reply to this email to respond directly to the applicant.", "info")}
     `,
+    {
+      badge: "New application",
+      badgeTone: "electric",
+      signature: false,
+      preheader: `${application.applicantName} applied for ${application.role}.`,
+    },
   );
 
   const applicantHtml = wrapTemplate(
-    "Career Application Received",
+    "Career application received",
     `
-      <p>Hello ${application.applicantName},</p>
-      <p>Thank you for applying for the <strong>${application.role}</strong> role at SRAVORA Technologies.</p>
-      <p><strong>Reference ID:</strong> ${application.applicationRefId}</p>
-      <p>Our hiring team will review your profile and reach out to ${application.email} if there is a fit.</p>
+      ${emailParagraph(emailStrong(`Dear ${escapeHtml(application.applicantName)},`))}
+      ${emailParagraph(`Thank you for applying for the ${emailStrong(escapeHtml(application.role))} role at SRAVORA Technologies. We've received your application.`)}
+      ${emailDetails("Application summary", [
+        ["Reference ID", escapeHtml(application.applicationRefId)],
+        ["Role", escapeHtml(application.role)],
+        ["Status", "Received"],
+      ])}
+      ${emailParagraph(`Our hiring team will review your profile and reach out to ${emailStrong(safeEmail)} if there is a fit.`)}
     `,
+    {
+      badge: "Application",
+      preheader: `We received your application for ${application.role} (${application.applicationRefId}).`,
+    },
   );
 
   const [adminMail, applicantMail] = await Promise.all([

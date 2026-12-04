@@ -1,5 +1,7 @@
 import { Resend } from "resend";
+import mongoose from "mongoose";
 import { env } from "../config/env.js";
+import { User } from "../models/User.js";
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
@@ -42,7 +44,7 @@ function getBrevoSender() {
   };
 }
 
-function escapeHtml(value) {
+export function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -64,29 +66,328 @@ function formatDate(value) {
   });
 }
 
-function wrapTemplate(title, bodyHtml) {
+// ==========================================
+// EMAIL DESIGN SYSTEM  (light, corporate style)
+// Branded banner on top, clean readable body, signature, navy footer.
+// Table-based + inline styles so it renders in Gmail, Outlook, Apple Mail
+// and mobile clients. Public helpers are exported so controllers can reuse them.
+// ==========================================
+
+const C = {
+  page: "#EEF2F7",
+  card: "#FFFFFF",
+  panel: "#F8FAFC",
+  border: "#E2E8F0",
+  borderStrong: "#CBD5E1",
+  heading: "#0F172A",
+  text: "#334155",
+  muted: "#64748B",
+  faint: "#94A3B8",
+  white: "#FFFFFF",
+  navy: "#0A1230",
+  navyMid: "#16256B",
+  electric: "#526BFF",
+  cyan: "#00AFC4",
+  link: "#2563EB",
+};
+
+const FONT = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const MONO = "'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace";
+
+export const EMAIL_LINK_COLOR = C.link;
+
+const NOTICE_TONES = {
+  info: { bar: "#526BFF", bg: "#EEF2FF", text: "#3730A3" },
+  success: { bar: "#10B981", bg: "#ECFDF5", text: "#065F46" },
+  warning: { bar: "#F59E0B", bg: "#FFFBEB", text: "#92400E" },
+  danger: { bar: "#F43F5E", bg: "#FFF1F2", text: "#9F1239" },
+};
+
+// Badges sit on the dark banner
+const BADGE_TONES = {
+  cyan: { bg: "#0B3A47", border: "#16A3B8", text: "#7FEBFA" },
+  electric: { bg: "#1B2A7A", border: "#5C72FF", text: "#C3CCFF" },
+  success: { bg: "#0B3B2E", border: "#1FA37A", text: "#8DF0C6" },
+  warning: { bg: "#4A3208", border: "#D99A1B", text: "#FCD34D" },
+  danger: { bg: "#4A1222", border: "#E0486B", text: "#FDA4AF" },
+};
+
+export function emailParagraph(html) {
+  return `<p style="margin:0 0 16px;font-family:${FONT};font-size:15px;line-height:1.7;color:${C.text};">${html}</p>`;
+}
+
+export function emailStrong(html) {
+  return `<strong style="color:${C.heading};">${html}</strong>`;
+}
+
+const strong = emailStrong;
+
+export function getInitials(name = "") {
+  return (
+    String(name || "")
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "?"
+  );
+}
+
+/**
+ * Makes a stored profile-photo URL safe + small for email:
+ * https only, and Cloudinary photos are cropped to a 160px face-centred JPG.
+ * Returns "" when there is no usable photo (initials are shown instead).
+ */
+export function emailAvatarUrl(url) {
+  const raw = String(url || "").trim();
+  if (!/^https:\/\//i.test(raw)) return "";
+  let out = raw;
+  if (raw.includes("res.cloudinary.com") && raw.includes("/image/upload/")) {
+    out = raw
+      .replace(
+        "/image/upload/",
+        "/image/upload/c_fill,g_face,w_160,h_160,q_auto/",
+      )
+      .replace(/\.(png|jpe?g|webp|gif)(\?.*)?$/i, ".jpg");
+  }
+  return escapeHtml(out);
+}
+
+/**
+ * Finds a person's profile photo. Accepts a User document, or a profile
+ * (student/employee) whose `user` is an id or populated user. Never throws.
+ */
+export async function resolveAvatarUrl(subject) {
+  try {
+    if (!subject) return "";
+    if (subject.avatarUrl) return subject.avatarUrl;
+    if (subject.user?.avatarUrl) return subject.user.avatarUrl;
+    const userId = subject.user?._id || subject.user;
+    if (userId && mongoose.isValidObjectId(userId)) {
+      const doc = await User.findById(userId).select("avatarUrl").lean();
+      return doc?.avatarUrl || "";
+    }
+  } catch (err) {
+    console.warn("[Email] Could not load profile photo:", err.message);
+  }
+  return "";
+}
+
+/** Greeting row: round profile photo (or initials) + "Dear <name>,". `name` is raw text. */
+function greeting(name, photoUrl = "") {
+  const safe = escapeHtml(name || "there");
+  const photo = emailAvatarUrl(photoUrl);
+  const inner = photo
+    ? `<img src="${photo}" width="52" height="52" alt="${safe}" style="display:block;width:52px;height:52px;border:0;border-radius:50%;" />`
+    : escapeHtml(getInitials(name));
   return `
-    <div style="background:#05070C;color:#FFFFFF;font-family:Arial,sans-serif;padding:32px 16px;">
-      <div style="max-width:600px;margin:0 auto;background:#0C1220;border:1px solid #1E293B;border-radius:16px;overflow:hidden;">
-        <div style="padding:24px 28px;border-bottom:1px solid #1E293B;background:linear-gradient(90deg,#0C1220,#111B33);">
-          <span style="font-size:18px;font-weight:800;letter-spacing:0.5px;color:#FFFFFF;">
-            SRAVORA <span style="color:#00AFC4;">Technologies</span>
-          </span>
-        </div>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;">
+      <tr>
+        <td width="56" height="56" align="center" valign="middle" bgcolor="${C.electric}" style="width:56px;height:56px;border-radius:50%;background:${C.electric};background-image:linear-gradient(135deg,${C.electric},${C.cyan});border:2px solid ${C.borderStrong};overflow:hidden;font-family:${FONT};font-size:18px;font-weight:800;color:${C.white};">${inner}</td>
+        <td valign="middle" style="padding-left:14px;font-family:${FONT};font-size:17px;font-weight:600;line-height:1.4;color:${C.heading};">Dear ${safe},</td>
+      </tr>
+    </table>`;
+}
 
-        <div style="padding:28px;">
-          <h1 style="margin:0 0 16px;font-size:20px;color:#FFFFFF;">${title}</h1>
-          <div style="font-size:14px;line-height:1.65;color:#CBD5E1;">
-            ${bodyHtml}
-          </div>
-        </div>
+/** `href` must already be HTML-escaped by the caller. */
+export function emailButton(href, label, { tone = "electric" } = {}) {
+  const bg = tone === "cyan" ? C.cyan : C.electric;
+  const fg = tone === "cyan" ? C.navy : C.white;
+  return `
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0;">
+      <tr>
+        <td align="center" bgcolor="${bg}" style="border-radius:8px;">
+          <a href="${href}" target="_blank" style="display:inline-block;padding:14px 32px;font-family:${FONT};font-size:15px;font-weight:700;color:${fg};text-decoration:none;border-radius:8px;">${label}</a>
+        </td>
+      </tr>
+    </table>`;
+}
 
-        <div style="padding:16px 28px;border-top:1px solid #1E293B;font-size:12px;color:#64748B;">
-          SRAVORA Technologies · Ideas. Engineered. Delivered.
-        </div>
-      </div>
-    </div>
-  `;
+/** rows: [[label, escapedHtmlValue], ...] — empty values are skipped. */
+export function emailDetails(title, rows, { accent = C.electric } = {}) {
+  const visible = rows.filter(
+    ([, v]) => v !== undefined && v !== null && v !== "",
+  );
+  const body = visible
+    .map(
+      ([label, value], i) => `
+        <tr>
+          <td valign="top" width="38%" style="padding:11px 12px 11px 0;${i < visible.length - 1 ? `border-bottom:1px solid ${C.border};` : ""}font-family:${FONT};font-size:13px;color:${C.muted};">${label}</td>
+          <td valign="top" style="padding:11px 0;${i < visible.length - 1 ? `border-bottom:1px solid ${C.border};` : ""}font-family:${FONT};font-size:14px;font-weight:600;color:${C.heading};word-break:break-word;">${value}</td>
+        </tr>`,
+    )
+    .join("");
+
+  return `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.panel}" style="margin:22px 0;background:${C.panel};border:1px solid ${C.border};border-radius:10px;">
+      <tr>
+        <td style="padding:18px 20px;">
+          ${title ? `<p style="margin:0 0 6px;font-family:${FONT};font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${accent};">${title}</p>` : ""}
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${body}</table>
+        </td>
+      </tr>
+    </table>`;
+}
+
+export function emailNotice(html, tone = "info") {
+  const t = NOTICE_TONES[tone] || NOTICE_TONES.info;
+  return `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
+      <tr>
+        <td width="4" bgcolor="${t.bar}" style="width:4px;border-radius:4px 0 0 4px;font-size:0;line-height:0;">&nbsp;</td>
+        <td bgcolor="${t.bg}" style="padding:14px 16px;background:${t.bg};border-radius:0 8px 8px 0;font-family:${FONT};font-size:13px;line-height:1.65;color:${t.text};">${html}</td>
+      </tr>
+    </table>`;
+}
+
+/** For user-written text (already escaped). Keeps line breaks. */
+export function emailMessageBox(safeText) {
+  return `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.panel}" style="margin:12px 0 20px;background:${C.panel};border:1px solid ${C.border};border-radius:10px;">
+      <tr>
+        <td style="padding:16px 18px;font-family:${FONT};font-size:14px;line-height:1.7;color:${C.text};white-space:pre-line;">${safeText}</td>
+      </tr>
+    </table>`;
+}
+
+function otpBox(safeOtp) {
+  return `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0;">
+      <tr>
+        <td align="center" bgcolor="${C.panel}" style="padding:24px 12px;background:${C.panel};border:1px dashed ${C.borderStrong};border-radius:12px;">
+          <p style="margin:0 0 10px;font-family:${FONT};font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${C.muted};">Your one-time code</p>
+          <span style="display:inline-block;font-family:${MONO};font-size:36px;font-weight:800;letter-spacing:10px;color:${C.navyMid};">${safeOtp}</span>
+        </td>
+      </tr>
+    </table>`;
+}
+
+function linkFallback(safeUrl) {
+  return `<p style="margin:0 0 16px;font-family:${FONT};font-size:12px;line-height:1.6;color:${C.muted};word-break:break-all;">Button not working? Copy and paste this link into your browser:<br/><a href="${safeUrl}" style="color:${C.link};text-decoration:underline;">${safeUrl}</a></p>`;
+}
+
+/**
+ * Shared email shell. Signature is backwards compatible:
+ * wrapTemplate(title, bodyHtml) still works; options are optional.
+ * options: { preheader, badge, badgeTone: cyan|electric|success|warning|danger,
+ *            signature: true|false (default true) }
+ */
+function wrapTemplate(title, bodyHtml, options = {}) {
+  const {
+    preheader = "",
+    badge = "",
+    badgeTone = "cyan",
+    signature = true,
+  } = options;
+  const b = BADGE_TONES[badgeTone] || BADGE_TONES.cyan;
+  const siteUrl = escapeHtml(env.clientUrl || "");
+  const supportEmail = escapeHtml(env.smtp?.adminEmail || "");
+  const year = new Date().getFullYear();
+
+  // Logo must be a public https image URL (PNG/JPG; Gmail blocks SVG).
+  // Override with EMAIL_LOGO_URL, otherwise <CLIENT_URL>/logo.png is used.
+  const logoUrl = escapeHtml(
+    (process.env.EMAIL_LOGO_URL || "").trim() ||
+      (env.clientUrl ? `${env.clientUrl}/logo.png` : ""),
+  );
+
+  // Optional photo behind the banner text (e.g. a team/students picture).
+  // Set EMAIL_BANNER_URL to a public https image (~1200x400). Falls back to gradient.
+  const bannerUrl = escapeHtml((process.env.EMAIL_BANNER_URL || "").trim());
+
+  const brandHtml = logoUrl
+    ? `<a href="${siteUrl}" target="_blank" style="text-decoration:none;">
+         <img src="${logoUrl}" alt="SRAVORA Technologies" height="40" style="display:block;height:40px;width:auto;max-width:240px;border:0;font-family:${FONT};font-size:18px;font-weight:800;color:${C.white};" />
+       </a>`
+    : `<table role="presentation" cellpadding="0" cellspacing="0" border="0">
+         <tr>
+           <td align="center" valign="middle" width="38" height="38" bgcolor="${C.electric}" style="width:38px;height:38px;border-radius:10px;background:${C.electric};background-image:linear-gradient(135deg,${C.electric},${C.cyan});font-family:${FONT};font-size:19px;font-weight:800;color:${C.white};">S</td>
+           <td style="padding-left:12px;font-family:${FONT};font-size:18px;font-weight:800;letter-spacing:0.4px;color:${C.white};">SRAVORA <span style="color:#7FEBFA;">Technologies</span></td>
+         </tr>
+       </table>`;
+
+  const badgeHtml = badge
+    ? `<span style="display:inline-block;padding:5px 12px;border-radius:999px;background:${b.bg};border:1px solid ${b.border};font-family:${FONT};font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${b.text};">${badge}</span>`
+    : "";
+
+  const pre = preheader
+    ? `<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;mso-hide:all;">${escapeHtml(preheader)}${"&#847;&zwnj;&nbsp;".repeat(40)}</div>`
+    : "";
+
+  const bannerBg = bannerUrl
+    ? `background:${C.navy};background-image:linear-gradient(rgba(10,18,48,0.72),rgba(10,18,48,0.72)),url('${bannerUrl}');background-size:cover;background-position:center;`
+    : `background:${C.navy};background-image:linear-gradient(135deg,${C.navy} 0%,${C.navyMid} 58%,#2547D0 100%);`;
+
+  const signatureHtml = signature
+    ? `<p style="margin:28px 0 0;font-family:${FONT};font-size:15px;line-height:1.7;color:${C.text};">Best regards,<br/><strong style="color:${C.heading};">Team SRAVORA Technologies</strong></p>`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <meta name="supported-color-schemes" content="light" />
+  <title>${title}</title>
+  <style>
+    @media only screen and (max-width:640px) {
+      .px { padding-left:22px !important; padding-right:22px !important; }
+      .h1 { font-size:24px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background:${C.page};">
+  ${pre}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.page}" style="background:${C.page};">
+    <tr>
+      <td align="center" style="padding:28px 12px;">
+        <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px;">
+          <tr>
+            <td>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.card}" style="background:${C.card};border:1px solid ${C.border};border-radius:14px;overflow:hidden;">
+
+                <!-- Banner -->
+                <tr>
+                  <td class="px" bgcolor="${C.navy}" ${bannerUrl ? `background="${bannerUrl}"` : ""} style="padding:30px 36px 34px;${bannerBg}">
+                    ${brandHtml}
+                    <div style="height:26px;line-height:26px;font-size:0;">&nbsp;</div>
+                    ${badgeHtml}
+                    <h1 class="h1" style="margin:${badge ? "14px" : "0"} 0 0;font-family:${FONT};font-size:28px;line-height:1.25;font-weight:800;color:${C.white};">${title}</h1>
+                  </td>
+                </tr>
+                <tr>
+                  <td height="4" bgcolor="${C.electric}" style="height:4px;line-height:4px;font-size:0;background:${C.electric};background-image:linear-gradient(90deg,${C.electric},${C.cyan});">&nbsp;</td>
+                </tr>
+
+                <!-- Body -->
+                <tr>
+                  <td class="px" style="padding:32px 36px 36px;font-family:${FONT};font-size:15px;line-height:1.7;color:${C.text};">
+                    ${bodyHtml}
+                    ${signatureHtml}
+                  </td>
+                </tr>
+
+                <!-- Footer -->
+                <tr>
+                  <td class="px" bgcolor="${C.navy}" style="padding:26px 36px;background:${C.navy};font-family:${FONT};font-size:12px;line-height:1.75;color:#CBD5E1;text-align:center;">
+                    <p style="margin:0 0 12px;">SRAVORA Technologies will never ask for your password or one-time code by email, phone or chat. If you receive a suspicious message, please let us know${supportEmail ? ` at <a href="mailto:${supportEmail}" style="color:#7FEBFA;text-decoration:underline;">${supportEmail}</a>` : ""}.</p>
+                    <p style="margin:0 0 12px;">This is an automated message &mdash; if you weren't expecting it, you can safely ignore it.</p>
+                    <p style="margin:0;color:#94A3B8;">
+                      ${siteUrl ? `<a href="${siteUrl}" style="color:#7FEBFA;text-decoration:none;">Visit our website</a> &nbsp;&middot;&nbsp; ` : ""}&copy; ${year} SRAVORA Technologies &middot; Ideas. Engineered. Delivered.
+                    </p>
+                  </td>
+                </tr>
+
+              </table>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }
 
 // ==========================================
@@ -221,25 +522,23 @@ export async function sendEmail({ to, subject, html, text = "", replyTo }) {
 
 export async function sendLoginOtpEmail(user, otp, ttlMinutes = 10) {
   const safeName = escapeHtml(user.fullName);
+  const photo = await resolveAvatarUrl(user);
   const safeOtp = escapeHtml(otp);
 
   const html = wrapTemplate(
-    "Your Login Verification Code",
+    "Your login verification code",
     `
-      <p>Hello ${safeName},</p>
-      <p>Use the 6-digit One-Time Password (OTP) below to complete your sign-in to the SRAVORA Technologies portal:</p>
-
-      <div style="margin:24px 0;padding:18px;background:#05070C;border:1px solid #334155;border-radius:12px;text-align:center;">
-        <span style="display:inline-block;font-size:32px;font-weight:800;letter-spacing:8px;color:#00AFC4;font-family:monospace;">
-          ${safeOtp}
-        </span>
-      </div>
-
-      <p>This code expires in <strong>${ttlMinutes} minutes</strong>.</p>
-      <p style="font-size:12px;color:#94A3B8;">
-        If you did not attempt to sign in, someone may have entered your password. Please change your password immediately and do not share this OTP with anyone.
-      </p>
+      ${greeting(user.fullName, photo)}
+      ${emailParagraph("Use the 6-digit one-time password (OTP) below to finish signing in to the SRAVORA Technologies portal.")}
+      ${otpBox(safeOtp)}
+      ${emailParagraph(`This code expires in ${strong(`${ttlMinutes} minutes`)}. Enter it on the sign-in screen to continue.`)}
+      ${emailNotice("<strong>Didn't try to sign in?</strong> Someone may know your password. Change it right away and never share this code with anyone &mdash; our team will never ask for it.", "warning")}
     `,
+    {
+      badge: "Security",
+      badgeTone: "electric",
+      preheader: `Your SRAVORA code is ${otp}. It expires in ${ttlMinutes} minutes.`,
+    },
   );
 
   return sendEmail({
@@ -256,26 +555,24 @@ export async function sendLoginOtpEmail(user, otp, ttlMinutes = 10) {
 
 export async function sendPasswordResetEmail(user, resetUrl) {
   const safeName = escapeHtml(user.fullName);
+  const photo = await resolveAvatarUrl(user);
   const safeUrl = escapeHtml(resetUrl);
 
   const html = wrapTemplate(
-    "Reset Your Password",
+    "Reset your password",
     `
-      <p>Hello ${safeName},</p>
-      <p>We received a request to reset the password for your SRAVORA Technologies account.</p>
-
-      <p style="margin:24px 0;">
-        <a href="${safeUrl}" style="display:inline-block;background:#526BFF;color:#FFFFFF;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">
-          Reset Password
-        </a>
-      </p>
-
-      <p style="font-size:12px;color:#94A3B8;word-break:break-all;">
-        Or copy and paste this link in your browser:<br/>${safeUrl}
-      </p>
-
-      <p>This link expires in <strong>15 minutes</strong>. If you did not request this change, you can safely ignore this email.</p>
+      ${greeting(user.fullName, photo)}
+      ${emailParagraph("We received a request to reset the password for your SRAVORA Technologies account. Click the button below to choose a new one.")}
+      ${emailButton(safeUrl, "Reset Password")}
+      ${linkFallback(safeUrl)}
+      ${emailNotice(`This link expires in ${strong("15 minutes")}. If you didn't request this change, you can safely ignore this email &mdash; your password won't change.`, "info")}
     `,
+    {
+      badge: "Security",
+      badgeTone: "electric",
+      preheader:
+        "Use this link within 15 minutes to reset your SRAVORA password.",
+    },
   );
 
   return sendEmail({
@@ -292,22 +589,22 @@ export async function sendPasswordResetEmail(user, resetUrl) {
 
 export async function sendVerificationEmail(user, verifyUrl) {
   const safeName = escapeHtml(user.fullName);
+  const photo = await resolveAvatarUrl(user);
   const safeUrl = escapeHtml(verifyUrl);
 
   const html = wrapTemplate(
-    "Verify Your Email Address",
+    "Verify your email address",
     `
-      <p>Hello ${safeName},</p>
-      <p>Please verify your email address for your SRAVORA Technologies account.</p>
-
-      <p style="margin:24px 0;">
-        <a href="${safeUrl}" style="display:inline-block;background:#00AFC4;color:#05070C;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">
-          Verify Email
-        </a>
-      </p>
-
-      <p>This verification link expires in 24 hours.</p>
+      ${greeting(user.fullName, photo)}
+      ${emailParagraph("Please confirm your email address to finish setting up your SRAVORA Technologies account.")}
+      ${emailButton(safeUrl, "Verify Email", { tone: "cyan" })}
+      ${linkFallback(safeUrl)}
+      ${emailNotice("This verification link expires in 24 hours.", "info")}
     `,
+    {
+      badge: "Account",
+      preheader: "Confirm your email to activate your SRAVORA account.",
+    },
   );
 
   return sendEmail({
@@ -328,13 +625,21 @@ export async function sendApplicationReceivedEmail(application) {
   const safeRef = escapeHtml(application.applicationRefId);
 
   const html = wrapTemplate(
-    "Internship Application Received",
+    "Internship application received",
     `
-      <p>Hello ${safeName},</p>
-      <p>Thank you for applying to the <strong>${safeDomain}</strong> internship &amp; training programme at SRAVORA Technologies.</p>
-      <p><strong>Reference ID:</strong> ${safeRef}</p>
-      <p>Our admissions team will review your profile and share the next steps shortly.</p>
+      ${greeting(application.applicantName)}
+      ${emailParagraph(`Thank you for applying to the ${strong(safeDomain)} internship &amp; training programme at SRAVORA Technologies. We've received your application.`)}
+      ${emailDetails("Application summary", [
+        ["Reference ID", safeRef],
+        ["Programme", safeDomain],
+        ["Status", "Received"],
+      ])}
+      ${emailParagraph("Our admissions team will review your profile and share the next steps shortly. Keep your reference ID handy if you need to contact us.")}
     `,
+    {
+      badge: "Application",
+      preheader: `We received your ${application.preferredDomain} application (${application.applicationRefId}).`,
+    },
   );
 
   return sendEmail({
@@ -359,6 +664,7 @@ export async function sendApplicationStatusEmail(application) {
   const safeName = escapeHtml(application.applicantName);
   const safeRef = escapeHtml(application.applicationRefId);
   const safeDomain = escapeHtml(application.preferredDomain);
+  const safeStatus = escapeHtml(application.applicationStatus);
 
   const safeRemarks = application.adminRemarks
     ? escapeHtml(application.adminRemarks)
@@ -366,22 +672,37 @@ export async function sendApplicationStatusEmail(application) {
 
   const body = isAccepted
     ? `
-      <p>Hello ${safeName},</p>
-      <p>Congratulations! Your application (<strong>${safeRef}</strong>) for the <strong>${safeDomain}</strong> paid internship &amp; training programme has been <strong>accepted</strong>.</p>
-      ${safeRemarks ? `<p><strong>Remarks:</strong> ${safeRemarks}</p>` : ""}
-      <p>Our team will complete your enrollment shortly and send your Student Portal login credentials in a separate email.</p>
+      ${greeting(application.applicantName)}
+      ${emailParagraph(`Congratulations! Your application for the ${strong(safeDomain)} paid internship &amp; training programme has been ${strong("accepted")}.`)}
+      ${emailDetails("Application", [
+        ["Reference ID", safeRef],
+        ["Programme", safeDomain],
+        ["Status", "Accepted"],
+      ])}
+      ${safeRemarks ? emailNotice(`<strong>Note from our team:</strong><br/>${safeRemarks}`, "success") : ""}
+      ${emailParagraph("Our team will complete your enrollment shortly and send your Student Portal login credentials in a separate email.")}
     `
     : `
-      <p>Hello ${safeName},</p>
-      <p>Thank you for applying for <strong>${safeDomain}</strong> (${safeRef}).</p>
-      <p>Your application status has been updated to: <strong>${escapeHtml(application.applicationStatus)}</strong>.</p>
-      ${safeRemarks ? `<p><strong>Remarks:</strong> ${safeRemarks}</p>` : ""}
+      ${greeting(application.applicantName)}
+      ${emailParagraph(`Thank you for applying for ${strong(safeDomain)}. There's an update on your application.`)}
+      ${emailDetails("Application", [
+        ["Reference ID", safeRef],
+        ["Programme", safeDomain],
+        ["Status", safeStatus],
+      ])}
+      ${safeRemarks ? emailNotice(`<strong>Remarks:</strong><br/>${safeRemarks}`, "info") : ""}
     `;
 
   return sendEmail({
     to: application.email,
     subject: `${title} (${application.applicationRefId}) — SRAVORA Technologies`,
-    html: wrapTemplate(title, body),
+    html: wrapTemplate(title, body, {
+      badge: isAccepted ? "Accepted" : "Status update",
+      badgeTone: isAccepted ? "success" : "electric",
+      preheader: isAccepted
+        ? `Your ${application.preferredDomain} application was accepted.`
+        : `Your application status is now ${application.applicationStatus}.`,
+    }),
     text: `Your application ${application.applicationRefId} status is now ${application.applicationStatus}.`,
   });
 }
@@ -396,6 +717,7 @@ export async function sendStudentEnrollmentEmail(
   { temporaryPassword = "", programmeTitle = "", mentorName = "" } = {},
 ) {
   const safeName = escapeHtml(student.fullName);
+  const photo = await resolveAvatarUrl(student);
   const safeStudentId = escapeHtml(student.studentId);
   const safeDomain = escapeHtml(student.internshipDomain);
   const safeProgramme = escapeHtml(programmeTitle || student.internshipDomain);
@@ -409,42 +731,47 @@ export async function sendStudentEnrollmentEmail(
 
   const credentialsBlock = temporaryPassword
     ? `
-      <div style="margin:20px 0;padding:16px 18px;background:#05070C;border:1px solid #334155;border-radius:10px;">
-        <p style="margin:0 0 10px;font-weight:700;color:#00AFC4;">Your Student Portal Login Credentials</p>
-        <p style="margin:4px 0;"><strong>Portal URL:</strong> <a href="${safeLoginUrl}" style="color:#60A5FA;">${safeLoginUrl}</a></p>
-        <p style="margin:4px 0;"><strong>Login Email:</strong> ${safeEmail}</p>
-        <p style="margin:4px 0;"><strong>Temporary Password:</strong> <code style="background:#1E293B;color:#FFFFFF;padding:2px 8px;border-radius:4px;font-size:13px;">${safePassword}</code></p>
-        <p style="margin:10px 0 0;font-size:12px;color:#94A3B8;">For your security, please sign in and change your password immediately from your dashboard.</p>
-      </div>
+      ${emailDetails(
+        "Your Student Portal login",
+        [
+          [
+            "Portal URL",
+            `<a href="${safeLoginUrl}" style="color:${EMAIL_LINK_COLOR};text-decoration:none;">${safeLoginUrl}</a>`,
+          ],
+          ["Login email", safeEmail],
+          [
+            "Temporary password",
+            `<span style="display:inline-block;padding:3px 10px;background:${C.border};border-radius:6px;font-family:${MONO};font-size:14px;color:${C.heading};">${safePassword}</span>`,
+          ],
+        ],
+        { accent: C.electric },
+      )}
+      ${emailNotice("For your security, sign in and change your password immediately from your dashboard.", "warning")}
     `
     : "";
 
   const html = wrapTemplate(
-    "You Have Successfully Enrolled!",
+    "You're officially enrolled!",
     `
-      <p>Hello ${safeName},</p>
-      <p>Congratulations! You have been <strong>successfully enrolled</strong> in the <strong>${safeProgramme}</strong> internship &amp; training programme at SRAVORA Technologies.</p>
-
-      <div style="margin:18px 0;padding:16px 18px;background:#05070C;border:1px solid #1E293B;border-radius:10px;">
-        <p style="margin:0 0 8px;font-weight:700;color:#FFFFFF;">Enrollment Details</p>
-        <p style="margin:4px 0;"><strong>Student ID:</strong> ${safeStudentId}</p>
-        <p style="margin:4px 0;"><strong>Programme:</strong> ${safeProgramme}</p>
-        <p style="margin:4px 0;"><strong>Domain:</strong> ${safeDomain}</p>
-        ${safeMentor ? `<p style="margin:4px 0;"><strong>Assigned Mentor:</strong> ${safeMentor}</p>` : ""}
-        ${startStr ? `<p style="margin:4px 0;"><strong>Start Date:</strong> ${escapeHtml(startStr)}</p>` : ""}
-        ${endStr ? `<p style="margin:4px 0;"><strong>End Date:</strong> ${escapeHtml(endStr)}</p>` : ""}
-      </div>
-
+      ${greeting(student.fullName, photo)}
+      ${emailParagraph(`Congratulations! You have been ${strong("successfully enrolled")} in the ${strong(safeProgramme)} internship &amp; training programme at SRAVORA Technologies.`)}
+      ${emailDetails("Enrollment details", [
+        ["Student ID", safeStudentId],
+        ["Programme", safeProgramme],
+        ["Domain", safeDomain],
+        ["Assigned mentor", safeMentor],
+        ["Start date", startStr ? escapeHtml(startStr) : ""],
+        ["End date", endStr ? escapeHtml(endStr) : ""],
+      ])}
       ${credentialsBlock}
-
-      <p>From your Student Portal, you can track milestones, submit tasks, view mentor feedback, and download your official certificate upon completion.</p>
-
-      <p style="margin:24px 0;">
-        <a href="${safeLoginUrl}" style="display:inline-block;background:#00AFC4;color:#05070C;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">
-          Open Student Portal
-        </a>
-      </p>
+      ${emailParagraph("From your Student Portal you can track milestones, submit tasks, view mentor feedback, and download your official certificate on completion.")}
+      ${emailButton(safeLoginUrl, "Open Student Portal", { tone: "cyan" })}
     `,
+    {
+      badge: "Enrollment",
+      badgeTone: "success",
+      preheader: `Welcome aboard! Your Student ID is ${student.studentId}.`,
+    },
   );
 
   const plainText = [
@@ -490,42 +817,64 @@ export async function sendCareerApplicationStatusEmail(application) {
   let subject = `Application Update (${application.applicationRefId}) — ${application.role}`;
   let bodyHtml = "";
   let plainText = "";
+  let badge = "Status update";
+  let badgeTone = "electric";
+  let preheader = `Your application status is now ${application.status}.`;
 
   if (application.status === "Hired") {
     title = `Congratulations! Selected for ${safeRole}`;
     subject = `Congratulations! Selected for ${application.role} (${application.applicationRefId}) — SRAVORA Technologies`;
+    badge = "Selected";
+    badgeTone = "success";
+    preheader = `You've been selected for the ${application.role} role.`;
 
     bodyHtml = `
-      <p>Hello ${safeName},</p>
-      <p><strong>Congratulations!</strong> We are delighted to inform you that your application has been accepted and you have been selected for the full-time <strong>${safeRole}</strong> role at SRAVORA Technologies.</p>
-      <p><strong>Application Reference ID:</strong> ${safeRef}</p>
-      ${safeRemarks ? `<p><strong>Hiring Team Note:</strong> ${safeRemarks}</p>` : ""}
-      <p>Our HR &amp; leadership team will reach out shortly with your formal offer letter, onboarding schedule, and next steps.</p>
-      <p>Welcome to SRAVORA Technologies!</p>
+      ${greeting(application.applicantName)}
+      ${emailParagraph(`${strong("Congratulations!")} We're delighted to let you know your application has been accepted and you've been selected for the full-time ${strong(safeRole)} role at SRAVORA Technologies.`)}
+      ${emailDetails("Application", [
+        ["Reference ID", safeRef],
+        ["Role", safeRole],
+        ["Status", "Selected"],
+      ])}
+      ${safeRemarks ? emailNotice(`<strong>Hiring team note:</strong><br/>${safeRemarks}`, "success") : ""}
+      ${emailParagraph("Our HR &amp; leadership team will reach out shortly with your formal offer letter, onboarding schedule, and next steps.")}
+      ${emailParagraph(strong("Welcome to SRAVORA Technologies!"))}
     `;
 
     plainText = `Congratulations ${application.applicantName}! You have been selected for the full-time ${application.role} role at SRAVORA Technologies (Ref: ${application.applicationRefId}). Our team will reach out shortly with offer and onboarding details.`;
   } else if (application.status === "Shortlisted") {
-    title = `You Have Been Shortlisted — ${safeRole}`;
+    title = `You've been shortlisted — ${safeRole}`;
     subject = `Application Shortlisted (${application.applicationRefId}) — ${application.role}`;
+    badge = "Shortlisted";
+    badgeTone = "cyan";
+    preheader = `Good news — you're shortlisted for ${application.role}.`;
 
     bodyHtml = `
-      <p>Hello ${safeName},</p>
-      <p>Good news! Your application (<strong>${safeRef}</strong>) for the <strong>${safeRole}</strong> role at SRAVORA Technologies has been <strong>shortlisted</strong>.</p>
-      ${safeRemarks ? `<p><strong>Remarks:</strong> ${safeRemarks}</p>` : ""}
-      <p>Our hiring team will contact you shortly to schedule the next round of discussions.</p>
+      ${greeting(application.applicantName)}
+      ${emailParagraph(`Good news! Your application for the ${strong(safeRole)} role at SRAVORA Technologies has been ${strong("shortlisted")}.`)}
+      ${emailDetails("Application", [
+        ["Reference ID", safeRef],
+        ["Role", safeRole],
+        ["Status", "Shortlisted"],
+      ])}
+      ${safeRemarks ? emailNotice(`<strong>Remarks:</strong><br/>${safeRemarks}`, "info") : ""}
+      ${emailParagraph("Our hiring team will contact you shortly to schedule the next round of discussions.")}
     `;
 
     plainText = `Hello ${application.applicantName}, your application (${application.applicationRefId}) for ${application.role} has been shortlisted. Our team will contact you soon.`;
   } else {
-    title = `Update on Your Application — ${safeRole}`;
+    title = `Update on your application — ${safeRole}`;
 
     bodyHtml = `
-      <p>Hello ${safeName},</p>
-      <p>Thank you for applying for the <strong>${safeRole}</strong> position at SRAVORA Technologies (<strong>${safeRef}</strong>).</p>
-      <p>Your application status has been updated to: <strong>${escapeHtml(application.status)}</strong>.</p>
-      ${safeRemarks ? `<p><strong>Remarks:</strong> ${safeRemarks}</p>` : ""}
-      <p>We appreciate your interest in SRAVORA Technologies and wish you the very best.</p>
+      ${greeting(application.applicantName)}
+      ${emailParagraph(`Thank you for applying for the ${strong(safeRole)} position at SRAVORA Technologies. There's an update on your application.`)}
+      ${emailDetails("Application", [
+        ["Reference ID", safeRef],
+        ["Role", safeRole],
+        ["Status", escapeHtml(application.status)],
+      ])}
+      ${safeRemarks ? emailNotice(`<strong>Remarks:</strong><br/>${safeRemarks}`, "info") : ""}
+      ${emailParagraph("We appreciate your interest in SRAVORA Technologies and wish you the very best.")}
     `;
 
     plainText = `Hello ${application.applicantName}, your career application (${application.applicationRefId}) for ${application.role} status is now: ${application.status}.`;
@@ -534,7 +883,7 @@ export async function sendCareerApplicationStatusEmail(application) {
   return sendEmail({
     to: application.email,
     subject,
-    html: wrapTemplate(title, bodyHtml),
+    html: wrapTemplate(title, bodyHtml, { badge, badgeTone, preheader }),
     text: plainText,
   });
 }
@@ -545,27 +894,33 @@ export async function sendCareerApplicationStatusEmail(application) {
 
 export async function sendCertificateIssuedEmail(student, certificate) {
   const safeName = escapeHtml(student.fullName);
+  const photo = await resolveAvatarUrl(student);
   const safeTitle = escapeHtml(certificate.programmeTitle);
   const safeCertId = escapeHtml(certificate.certificateId);
   const safeDomain = escapeHtml(certificate.internshipDomain);
   const safeUrl = escapeHtml(certificate.verificationUrl);
 
   const html = wrapTemplate(
-    "Official Internship Certificate Issued",
+    "Your certificate is ready",
     `
-      <p>Hello ${safeName},</p>
-      <p>Your official completion certificate for <strong>${safeTitle}</strong> has been issued by SRAVORA Technologies.</p>
-      <p><strong>Certificate ID:</strong> ${safeCertId}</p>
-      <p><strong>Domain:</strong> ${safeDomain}</p>
-
-      <p style="margin:24px 0;">
-        <a href="${safeUrl}" style="display:inline-block;background:#526BFF;color:#FFFFFF;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">
-          Verify Certificate
-        </a>
-      </p>
-
-      <p>You can also download the official PDF from your Student Dashboard.</p>
+      ${greeting(student.fullName, photo)}
+      ${emailParagraph(`Congratulations on completing ${strong(safeTitle)}! Your official completion certificate has been issued by SRAVORA Technologies.`)}
+      ${emailDetails("Certificate", [
+        [
+          "Certificate ID",
+          `<span style="font-family:${MONO};">${safeCertId}</span>`,
+        ],
+        ["Programme", safeTitle],
+        ["Domain", safeDomain],
+      ])}
+      ${emailButton(safeUrl, "Verify Certificate")}
+      ${emailParagraph("You can also download the official PDF anytime from your Student Dashboard.")}
     `,
+    {
+      badge: "Certificate",
+      badgeTone: "success",
+      preheader: `Your certificate ${certificate.certificateId} has been issued.`,
+    },
   );
 
   return sendEmail({
@@ -581,14 +936,21 @@ export async function sendCertificateIssuedEmail(student, certificate) {
 // ==========================================
 
 export async function sendCertificateRevokedEmail(student, certificate) {
+  const photo = await resolveAvatarUrl(student);
+
   const html = wrapTemplate(
-    "Certificate Revocation Notice",
+    "Certificate revocation notice",
     `
-      <p>Hello ${escapeHtml(student.fullName)},</p>
-      <p>This is to notify you that certificate <strong>${escapeHtml(certificate.certificateId)}</strong> has been revoked by SRAVORA Technologies.</p>
-      <p><strong>Reason:</strong> ${escapeHtml(certificate.revocationReason)}</p>
-      <p>If you believe this is in error, please contact our administration team.</p>
+      ${greeting(student.fullName, photo)}
+      ${emailParagraph(`This is to let you know that certificate ${strong(escapeHtml(certificate.certificateId))} has been revoked by SRAVORA Technologies.`)}
+      ${emailNotice(`<strong>Reason:</strong><br/>${escapeHtml(certificate.revocationReason)}`, "danger")}
+      ${emailParagraph("If you believe this is a mistake, please contact our administration team and we'll look into it.")}
     `,
+    {
+      badge: "Notice",
+      badgeTone: "danger",
+      preheader: `Certificate ${certificate.certificateId} has been revoked.`,
+    },
   );
 
   return sendEmail({
@@ -604,28 +966,48 @@ export async function sendCertificateRevokedEmail(student, certificate) {
 // ==========================================
 
 export async function sendContactEnquiryEmails(enquiry) {
+  const safeEmail = escapeHtml(enquiry.email);
+
   const adminHtml = wrapTemplate(
-    `New Website Enquiry (${escapeHtml(enquiry.enquiryRefId)})`,
+    `New website enquiry`,
     `
-      <p><strong>Name:</strong> ${escapeHtml(enquiry.name)}</p>
-      <p><strong>Email:</strong> ${escapeHtml(enquiry.email)}</p>
-      <p><strong>Phone:</strong> ${escapeHtml(enquiry.phone || "Not provided")}</p>
-      <p><strong>Service:</strong> ${escapeHtml(enquiry.service)}</p>
-      <p><strong>Message:</strong></p>
-      <p style="white-space:pre-line;background:#05070C;padding:14px;border-radius:8px;border:1px solid #1E293B;">
-        ${escapeHtml(enquiry.message)}
-      </p>
+      ${emailDetails("Enquiry details", [
+        ["Reference ID", escapeHtml(enquiry.enquiryRefId)],
+        ["Name", escapeHtml(enquiry.name)],
+        [
+          "Email",
+          `<a href="mailto:${safeEmail}" style="color:${EMAIL_LINK_COLOR};text-decoration:none;">${safeEmail}</a>`,
+        ],
+        ["Phone", escapeHtml(enquiry.phone || "Not provided")],
+        ["Service", escapeHtml(enquiry.service)],
+      ])}
+      ${emailParagraph(strong("Message"))}
+      ${emailMessageBox(escapeHtml(enquiry.message))}
+      ${emailNotice("Reply to this email to respond directly to the sender.", "info")}
     `,
+    {
+      badge: "New enquiry",
+      badgeTone: "electric",
+      signature: false,
+      preheader: `${enquiry.name} enquired about ${enquiry.service}.`,
+    },
   );
 
   const visitorHtml = wrapTemplate(
-    "We Received Your Enquiry",
+    "We received your enquiry",
     `
-      <p>Hello ${escapeHtml(enquiry.name)},</p>
-      <p>Thank you for reaching out to SRAVORA Technologies regarding <strong>${escapeHtml(enquiry.service)}</strong>.</p>
-      <p><strong>Reference ID:</strong> ${escapeHtml(enquiry.enquiryRefId)}</p>
-      <p>Our team will review your message and reply to ${escapeHtml(enquiry.email)} with next steps.</p>
+      ${greeting(enquiry.name)}
+      ${emailParagraph(`Thank you for reaching out to SRAVORA Technologies regarding ${strong(escapeHtml(enquiry.service))}.`)}
+      ${emailDetails("Your enquiry", [
+        ["Reference ID", escapeHtml(enquiry.enquiryRefId)],
+        ["Service", escapeHtml(enquiry.service)],
+      ])}
+      ${emailParagraph(`Our team will review your message and reply to ${strong(safeEmail)} with next steps.`)}
     `,
+    {
+      badge: "Enquiry",
+      preheader: `We got your message (${enquiry.enquiryRefId}). We'll be in touch soon.`,
+    },
   );
 
   const [adminResult, visitorResult] = await Promise.all([
