@@ -523,12 +523,12 @@ export default function InternshipSection() {
             {stats.map(({ icon: StatIcon, value, label }) => (
               <li
                 key={label}
-                className="glow-card list-none rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm transition duration-300 hover:-translate-y-1 sm:p-5"
+                className="glow-card min-w-0 list-none rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:border-electric/40 sm:p-5"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-electric/30 to-cyan/20 text-cyan">
                   <StatIcon className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <p className="mt-3 text-2xl font-extrabold text-white sm:text-3xl">
+                <p className="mt-3 break-words text-xl font-extrabold leading-tight text-white sm:text-2xl lg:text-3xl">
                   {typeof value === "number" ? (
                     <CountUp value={value} />
                   ) : (
@@ -542,13 +542,16 @@ export default function InternshipSection() {
         </Reveal>
 
         <Reveal delay={0.12}>
-          <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.025] p-6 sm:p-8">
+          <div className="mt-6 rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-white/[0.015] p-6 sm:p-8">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
               How it works
             </p>
             <ol className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {journey.map(({ icon: StepIcon, title, text }, i) => (
-                <li key={title} className="relative list-none">
+                <li
+                  key={title}
+                  className="relative list-none rounded-2xl border border-white/10 bg-[#05070C]/60 p-5 transition duration-300 hover:border-electric/40"
+                >
                   <div className="flex items-center gap-3">
                     <span
                       className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-electric to-cyan text-white shadow-glow ${
@@ -626,7 +629,7 @@ export default function InternshipSection() {
                         onClick={() => openModal(prog, 0)}
                         className="glow-card group relative flex h-full w-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0A0F1C] text-left transition duration-300 hover:-translate-y-1.5 hover:border-electric/60 hover:shadow-glow focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan"
                       >
-                        <div className="relative aspect-[4/5] w-full overflow-hidden bg-gradient-to-br from-electric/35 via-[#0A0F1C] to-cyan/25">
+                        <div className="relative aspect-[16/11] w-full overflow-hidden bg-gradient-to-br from-electric/35 via-[#0A0F1C] to-cyan/25 sm:aspect-[4/5]">
                           {prog.posterUrl ? (
                             <img
                               src={prog.posterUrl}
@@ -829,7 +832,7 @@ export default function InternshipSection() {
                 className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-electric/70 to-transparent"
               />
 
-              <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-5">
+              <div className="sticky top-0 z-20 -mx-6 -mt-6 flex items-start justify-between gap-4 border-b border-white/10 bg-[#0A0F1C]/95 px-6 pb-5 pt-6 backdrop-blur sm:-mx-8 sm:-mt-8 sm:px-8 sm:pt-8">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
                     {step === 0
@@ -846,39 +849,60 @@ export default function InternshipSection() {
                       : "Internship Application"}
                   </h3>
                   {!submittedData && (
-                    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 ${
-                          step === 0
-                            ? "bg-electric text-white"
-                            : "bg-cyan/20 text-cyan"
-                        }`}
-                      >
-                        1. Programme Details
-                      </span>
-                      <span className="text-white/30">→</span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 ${
-                          step === 1
-                            ? "bg-electric text-white"
-                            : step > 1
-                              ? "bg-cyan/20 text-cyan"
-                              : "bg-white/10 text-white/50"
-                        }`}
-                      >
-                        2. Personal Details &amp; Resume
-                      </span>
-                      <span className="text-white/30">→</span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 ${
-                          step === 2
-                            ? "bg-electric text-white"
-                            : "bg-white/10 text-white/50"
-                        }`}
-                      >
-                        3. Payment &amp; Screenshot
-                      </span>
-                    </div>
+                    <ol
+                      aria-label="Application progress"
+                      className="mt-4 flex flex-wrap items-center gap-y-2 text-xs font-semibold"
+                    >
+                      {["Details", "Profile", "Payment"].map((label, i) => {
+                        const state =
+                          step > i ? "done" : step === i ? "active" : "todo";
+                        return (
+                          <li
+                            key={label}
+                            aria-current={
+                              state === "active" ? "step" : undefined
+                            }
+                            className="flex items-center"
+                          >
+                            <span
+                              className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold transition ${
+                                state === "done"
+                                  ? "bg-cyan text-[#05070C]"
+                                  : state === "active"
+                                    ? "bg-electric text-white shadow-glow"
+                                    : "bg-white/10 text-white/45"
+                              }`}
+                            >
+                              {state === "done" ? (
+                                <Check
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                i + 1
+                              )}
+                            </span>
+                            <span
+                              className={`ml-2 ${
+                                state === "todo"
+                                  ? "text-white/40"
+                                  : "text-white"
+                              }`}
+                            >
+                              {label}
+                            </span>
+                            {i < 2 && (
+                              <span
+                                aria-hidden="true"
+                                className={`mx-3 h-px w-6 sm:w-10 ${
+                                  step > i ? "bg-cyan/60" : "bg-white/15"
+                                }`}
+                              />
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ol>
                   )}
                 </div>
                 <button

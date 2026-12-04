@@ -18,6 +18,7 @@ import {
   MessageSquare,
   BadgeCheck,
   Check,
+  Zap,
 } from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
 import Reveal from "../components/ui/Reveal.jsx";
@@ -258,6 +259,18 @@ export default function Careers() {
                 <span>Internships for students</span>
               </Button>
             </div>
+            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2.5 text-sm text-white/60">
+              {[
+                "Mentor-led growth",
+                "Real project work",
+                "Clear hiring process",
+              ].map((t) => (
+                <li key={t} className="flex list-none items-center gap-2">
+                  <Check className="h-4 w-4 text-cyan" aria-hidden="true" />
+                  <span>{t}</span>
+                </li>
+              ))}
+            </ul>
           </motion.div>
 
           <motion.div
@@ -268,14 +281,22 @@ export default function Careers() {
               delay: 0.12,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="rounded-3xl border border-white/10 bg-[#0A0F1C]/90 p-6 shadow-2xl shadow-black/50 backdrop-blur sm:p-7"
+            className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-[#0F1830]/95 to-[#080C16]/95 p-6 shadow-2xl shadow-black/50 backdrop-blur sm:p-7"
           >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan/70 to-transparent"
+            />
             <div className="flex items-end justify-between gap-4 border-b border-white/10 pb-5">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/45">
+                <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-white/55">
+                  <span className="relative flex h-2 w-2" aria-hidden="true">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan/70" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-cyan" />
+                  </span>
                   Hiring now
                 </p>
-                <p className="mt-1 text-5xl font-extrabold text-white">
+                <p className="mt-2 bg-gradient-to-b from-white to-[#B9C4FF] bg-clip-text text-5xl font-extrabold text-transparent">
                   {loadingOpenings ? "…" : openings.length}
                 </p>
                 <p className="text-sm text-white/55">
@@ -350,7 +371,7 @@ export default function Careers() {
 
           <div className="mt-10 grid gap-5 lg:grid-cols-2">
             <Reveal>
-              <div className="flex h-full flex-col rounded-3xl border border-white/10 bg-gradient-to-br from-[#0C1426] to-[#090D16] p-7 sm:p-9">
+              <div className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#0C1426] to-[#090D16] p-7 transition duration-300 hover:-translate-y-1 hover:border-electric/40 sm:p-9">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-electric/15 text-electric">
                   <Briefcase className="h-6 w-6" aria-hidden="true" />
                 </span>
@@ -361,6 +382,16 @@ export default function Careers() {
                   For developers and designers who want to own real work in a
                   small, focused team.
                 </p>
+                <ul className="mt-5 flex flex-wrap gap-2">
+                  {["Engineering", "Design", "Full-time"].map((t) => (
+                    <li
+                      key={t}
+                      className="list-none rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-semibold text-white/70"
+                    >
+                      {t}
+                    </li>
+                  ))}
+                </ul>
                 <button
                   type="button"
                   onClick={() => scrollToSection("full-time-roles")}
@@ -376,8 +407,12 @@ export default function Careers() {
             </Reveal>
 
             <Reveal delay={0.08}>
-              <div className="relative flex h-full flex-col overflow-hidden rounded-3xl border border-electric/40 bg-gradient-to-br from-electric/25 via-[#0A1128] to-cyan/20 p-7 sm:p-9">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#05070C]">
+              <div className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-electric/40 bg-gradient-to-br from-electric/25 via-[#0A1128] to-cyan/20 p-7 shadow-glow transition duration-300 hover:-translate-y-1 hover:border-cyan/60 sm:p-9">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-cyan/20 blur-[70px]"
+                />
+                <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#05070C]">
                   <GraduationCap className="h-6 w-6" aria-hidden="true" />
                 </span>
                 <h3 className="mt-5 text-2xl font-extrabold text-white">
@@ -494,7 +529,7 @@ export default function Careers() {
                         aria-current={active}
                         className={`flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition duration-200 ${
                           active
-                            ? "border-electric bg-electric/10"
+                            ? "border-electric/70 bg-gradient-to-r from-electric/20 to-electric/5 shadow-glow"
                             : "border-white/10 bg-white/[0.025] hover:border-white/25 hover:bg-white/[0.05]"
                         }`}
                       >
@@ -536,8 +571,12 @@ export default function Careers() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -8 }}
                       transition={{ duration: 0.22 }}
-                      className="rounded-3xl border border-white/10 bg-[#0A0F1C] p-6 sm:p-8"
+                      className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-[#0E162B] to-[#090D18] p-6 shadow-soft sm:p-8"
                     >
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-electric/70 to-transparent"
+                      />
                       <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan/30 bg-cyan/10 px-3 py-1 text-cyan">
                           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -651,7 +690,7 @@ export default function Careers() {
                         : "border-white/10 bg-white/[0.025] hover:border-white/25"
                     }`}
                   >
-                    <span className="font-mono text-xs font-bold text-cyan">
+                    <span className="bg-gradient-to-br from-electric to-cyan bg-clip-text text-4xl font-black leading-none text-transparent opacity-80">
                       0{i + 1}
                     </span>
                     <h3 className="mt-3 text-xl font-extrabold text-white">
@@ -681,14 +720,10 @@ export default function Careers() {
           </Reveal>
 
           <ol className="relative mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-            <div
-              aria-hidden="true"
-              className="absolute left-0 right-0 top-6 hidden h-px bg-gradient-to-r from-electric/60 via-cyan/40 to-transparent lg:block"
-            />
             {hiringSteps.map(([StepIcon, t, d], i) => (
-              <Reveal key={t} delay={i * 0.06}>
-                <li className="relative list-none">
-                  <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-full border border-electric/50 bg-[#0A0F1C] text-cyan">
+              <Reveal key={t} delay={i * 0.06} className="h-full">
+                <li className="relative h-full list-none rounded-2xl border border-white/10 bg-white/[0.025] p-6 transition duration-300 hover:-translate-y-1 hover:border-electric/40">
+                  <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-electric/30 to-cyan/20 text-cyan">
                     <StepIcon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <p className="mt-4 font-mono text-xs font-bold text-white/40">
@@ -711,8 +746,16 @@ export default function Careers() {
       <section className="bg-[#05070C] py-14 sm:py-20">
         <div className="container-x">
           <Reveal>
-            <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-white/10 bg-gradient-to-r from-[#0C1426] via-[#0A1128] to-[#0A1A24] p-8 sm:flex-row sm:items-center sm:p-12">
-              <div className="max-w-xl">
+            <div className="relative flex flex-col items-start justify-between gap-6 overflow-hidden rounded-3xl border border-electric/30 bg-gradient-to-r from-[#0C1426] via-[#0A1128] to-[#0A1A24] p-8 sm:flex-row sm:items-center sm:p-12">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-electric/25 blur-[100px]"
+              />
+              <div className="relative max-w-xl">
+                <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-cyan/30 bg-cyan/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan">
+                  <Zap className="h-3 w-3" aria-hidden="true" />
+                  Open door
+                </span>
                 <h2 className="text-2xl font-extrabold text-white sm:text-3xl">
                   Don&apos;t see the right role?
                 </h2>
@@ -724,7 +767,7 @@ export default function Careers() {
               <Button
                 type="button"
                 onClick={() => openRoleModal("general")}
-                className="group shrink-0"
+                className="group relative shrink-0"
               >
                 <span>Send general application</span>
                 <ArrowRight
