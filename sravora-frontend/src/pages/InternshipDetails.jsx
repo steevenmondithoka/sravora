@@ -1,27 +1,40 @@
+
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Award,
+  BookOpen,
   CalendarClock,
   Check,
   CheckCircle2,
+  ChevronRight,
+  Code2,
   Copy,
   CreditCard,
   Download,
   FileText,
+  Globe,
   GraduationCap,
   Image as ImageIcon,
   Info,
+  Layers,
+  Layout,
   Loader2,
+  Megaphone,
   MonitorSmartphone,
+  PenTool,
   QrCode,
+  Server,
+  ShieldCheck,
+  Sparkles,
   Tag,
   Upload,
 } from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
-import PageHeader from "../components/ui/PageHeader.jsx";
 import Reveal from "../components/ui/Reveal.jsx";
 import Button from "../components/ui/Button.jsx";
 import { apiFetchBlob, apiRequest } from "../services/apiClient.js";
@@ -50,8 +63,53 @@ const initialForm = {
   paymentTransactionId: "",
 };
 
+// 16px on mobile avoids Safari focus zoom, 14px on sm+
 const inputClass =
-  "mt-1.5 w-full rounded-xl border border-white/15 bg-[#05070C] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-electric focus:ring-2 focus:ring-electric/25 aria-[invalid=true]:border-red-500";
+  "mt-1.5 w-full rounded-xl border border-white/15 bg-[#05070C] px-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-white/35 outline-none transition focus:border-electric focus:ring-2 focus:ring-electric/25 aria-[invalid=true]:border-red-500";
+
+const sectionNavLinks = [
+  ["overview", "Overview"],
+  ["curriculum", "Curriculum"],
+  ["brochure", "Brochure"],
+  ["apply-form", "Apply Now"],
+];
+
+function getDomainIcon(domain = "") {
+  const d = domain.toLowerCase();
+  if (d.includes("front")) return Layout;
+  if (d.includes("back")) return Server;
+  if (d.includes("full")) return Layers;
+  if (d.includes("ui") || d.includes("ux") || d.includes("design"))
+    return PenTool;
+  if (d.includes("market")) return Megaphone;
+  if (d.includes("web")) return Globe;
+  return Code2;
+}
+
+function SpotlightPanel({ children, className = "" }) {
+  const handleMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+  };
+
+  return (
+    <div
+      onMouseMove={handleMove}
+      className={`group relative overflow-hidden rounded-2xl border border-white/10 bg-[#0A0F1C]/90 transition-all duration-300 hover:border-electric/50 ${className}`}
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        style={{
+          background:
+            "radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgba(82, 107, 255, 0.16), rgba(0, 175, 196, 0.06) 45%, transparent 75%)",
+        }}
+      />
+      <div className="relative z-10 h-full">{children}</div>
+    </div>
+  );
+}
 
 function validateStepOne(values, resumeFile) {
   const errs = {};
@@ -109,22 +167,28 @@ function validateStepTwo(paymentFile) {
 export default function InternshipDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const reduce = useReducedMotion();
 
   const [programme, setProgramme] = useState(null);
   const [allProgrammes, setAllProgrammes] = useState([]);
   const [siteSettings, setSiteSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [activeSection, setActiveSection] = useState("overview");
 
   const [downloadingBrochure, setDownloadingBrochure] = useState(false);
+  const [brochureDownloaded, setBrochureDownloaded] = useState(false);
   const [brochureError, setBrochureError] = useState("");
   const [copiedUpi, setCopiedUpi] = useState(false);
+  const [copiedRef, setCopiedRef] = useState(false);
 
-  // Application Form State: step 1 = Applicant Details & Resume, step 2 = Payment
+  // Application Form State
   const [step, setStep] = useState(1);
   const [formValues, setFormValues] = useState(initialForm);
   const [resumeFile, setResumeFile] = useState(null);
+  const [resumeDragging, setResumeDragging] = useState(false);
   const [paymentFile, setPaymentFile] = useState(null);
+  const [paymentDragging, setPaymentDragging] = useState(false);
   const [paymentPreviewUrl, setPaymentPreviewUrl] = useState("");
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -146,6 +210,7 @@ export default function InternshipDetails() {
     setErrors({});
     setSubmitError("");
     setBrochureError("");
+    setBrochureDownloaded(false);
 
     Promise.all([
       apiRequest(`/internships/public/${encodeURIComponent(id)}`),
@@ -188,6 +253,26 @@ export default function InternshipDetails() {
     };
   }, [paymentPreviewUrl]);
 
+  useEffect(() => {
+    if (loading || !programme || typeof IntersectionObserver === "undefined") {
+      return undefined;
+    }
+    const els = sectionNavLinks
+      .map(([secId]) => document.getElementById(secId))
+      .filter(Boolean);
+    if (!els.length) return undefined;
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) setActiveSection(entry.target.id);
+        });
+      },
+      { rootMargin: "-35% 0px -55% 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [loading, programme]);
+
   const handleDownloadBrochure = async () => {
     if (!programme) return;
     setBrochureError("");
@@ -208,6 +293,8 @@ export default function InternshipDetails() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setBrochureDownloaded(true);
+      setTimeout(() => setBrochureDownloaded(false), 3500);
     } catch (err) {
       setBrochureError(
         err.userMessage || "Unable to download the brochure right now.",
@@ -217,10 +304,8 @@ export default function InternshipDetails() {
     }
   };
 
-  const scrollToForm = () => {
-    document
-      .getElementById("apply-form")
-      ?.scrollIntoView({ behavior: "smooth" });
+  const scrollToSection = (sectionId) => {
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth" });
   };
 
   const handleFieldChange = (field) => (e) => {
@@ -238,19 +323,19 @@ export default function InternshipDetails() {
     }
   };
 
-  const handleResumeChange = (e) => {
-    const file = e.target.files?.[0] || null;
+  const acceptResumeFile = (file) => {
+    if (!file) return;
     setResumeFile(file);
     if (errors.resume) {
       setErrors((prev) => ({ ...prev, resume: undefined }));
     }
   };
 
-  const handlePaymentFileChange = (e) => {
-    const file = e.target.files?.[0] || null;
+  const acceptPaymentFile = (file) => {
+    if (!file) return;
     setPaymentFile(file);
     if (paymentPreviewUrl) URL.revokeObjectURL(paymentPreviewUrl);
-    setPaymentPreviewUrl(file ? URL.createObjectURL(file) : "");
+    setPaymentPreviewUrl(URL.createObjectURL(file));
     if (errors.paymentScreenshot) {
       setErrors((prev) => ({ ...prev, paymentScreenshot: undefined }));
     }
@@ -266,7 +351,7 @@ export default function InternshipDetails() {
     }
     setErrors({});
     setStep(2);
-    scrollToForm();
+    scrollToSection("apply-form");
   };
 
   const handleSubmit = async (e) => {
@@ -330,7 +415,7 @@ export default function InternshipDetails() {
       if (paymentPreviewUrl) URL.revokeObjectURL(paymentPreviewUrl);
       setPaymentPreviewUrl("");
       setErrors({});
-      scrollToForm();
+      scrollToSection("apply-form");
     } catch (err) {
       setSubmitError(
         err.userMessage || "Failed to submit application. Please try again.",
@@ -363,13 +448,18 @@ export default function InternshipDetails() {
     setTimeout(() => setCopiedUpi(false), 2000);
   };
 
+  const copyRefId = () => {
+    if (!submittedData?.applicationRefId) return;
+    navigator.clipboard.writeText(submittedData.applicationRefId);
+    setCopiedRef(true);
+    setTimeout(() => setCopiedRef(false), 2000);
+  };
+
   if (loading) {
     return (
-      <div className="flex min-h-[65vh] items-center justify-center bg-[#05070C] text-white">
-        <div className="flex items-center gap-3 text-sm text-white/70">
-          <Loader2 className="h-5 w-5 animate-spin text-cyan" />
-          <span>Loading internship details…</span>
-        </div>
+      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-3 bg-[#05070C] text-white">
+        <Loader2 className="h-7 w-7 animate-spin text-cyan" />
+        <p className="text-sm text-white/65">Loading internship programme…</p>
       </div>
     );
   }
@@ -378,12 +468,13 @@ export default function InternshipDetails() {
     return (
       <section className="section bg-[#05070C] text-white">
         <div className="container-x max-w-2xl text-center">
-          <AlertCircle className="mx-auto h-10 w-10 text-red-400" />
+          <AlertCircle className="mx-auto h-11 w-11 text-red-400" />
           <h1 className="mt-4 text-3xl font-extrabold">
             Internship Programme Not Found
           </h1>
           <p className="mt-3 text-white/65">
-            {loadError || "This internship programme may have closed or moved."}
+            {loadError ||
+              "This internship programme may have closed or moved."}
           </p>
           <Button to="/careers#internships" className="mt-8">
             <ArrowLeft className="h-4 w-4" />
@@ -394,6 +485,7 @@ export default function InternshipDetails() {
     );
   }
 
+  const DomainIcon = getDomainIcon(programme.domain);
   const hasFee = programme.programmeFee?.amount != null;
   const feeDisplay = hasFee
     ? `${programme.programmeFee.currency || "INR"} ${programme.programmeFee.amount}`
@@ -412,300 +504,592 @@ export default function InternshipDetails() {
   const applicationsPaused =
     siteSettings && siteSettings.allowInternshipApplications === false;
 
+  const brochureIncludes = [
+    "Complete track overview & learning outcomes",
+    "Cohort duration, schedule & training format",
+    "Programme fee & step-by-step enrollment guide",
+    "Eligibility & QR-verified certification info",
+  ];
+
+  const motivationLength = formValues.motivation.trim().length;
+
   return (
-    <div className="bg-[#05070C] text-white">
-      <PageHeader
-        title={programme.title}
-        text={`${programme.domain} · ${programme.duration || "Duration TBA"} · ${programme.trainingFormat || "Online"}`}
-        crumbs={[
-          { label: "Careers", to: "/careers" },
-          { label: "Internships", to: "/careers#internships" },
-          { label: programme.title },
-        ]}
-      >
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            onClick={scrollToForm}
-            className="group shadow-lg shadow-electric/30"
-          >
-            <span>Proceed to Application Form</span>
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-          </Button>
+    <div className="bg-[#05070C] pb-20 text-white lg:pb-0">
+      {/* ───────── Cinematic Hero Banner ───────── */}
+      <section className="relative overflow-hidden border-b border-white/10 bg-[#04060A]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.055]"
+          style={{
+            backgroundImage:
+              "linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)",
+            backgroundSize: "54px 54px",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="aurora pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-electric/30 blur-[125px]"
+        />
+        <div
+          aria-hidden="true"
+          className="aurora pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-cyan/20 blur-[110px]"
+        />
 
-          <Button
-            type="button"
-            variant="onDark"
-            disabled={downloadingBrochure}
-            onClick={handleDownloadBrochure}
-          >
-            {downloadingBrochure ? (
-              <Loader2 className="h-4 w-4 animate-spin text-cyan" />
-            ) : (
-              <Download className="h-4 w-4 text-cyan" />
-            )}
-            <span>
-              {downloadingBrochure
-                ? "Preparing Brochure…"
-                : "Download Brochure (PDF)"}
-            </span>
-          </Button>
-        </div>
+        <div className="container-x relative py-12 sm:py-16 lg:py-20">
+          {/* Breadcrumbs */}
+          <nav aria-label="Breadcrumb" className="mb-6 text-xs text-white/55 sm:text-sm">
+            <ol className="flex flex-wrap items-center gap-1">
+              <li>
+                <Link className="transition-colors hover:text-white" to="/">
+                  Home
+                </Link>
+              </li>
+              <li className="flex items-center gap-1">
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <Link
+                  className="transition-colors hover:text-white"
+                  to="/careers"
+                >
+                  Careers
+                </Link>
+              </li>
+              <li className="flex items-center gap-1">
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <Link
+                  className="transition-colors hover:text-white"
+                  to="/careers#internships"
+                >
+                  Internships
+                </Link>
+              </li>
+              <li className="flex items-center gap-1">
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <span
+                  aria-current="page"
+                  className="max-w-[14rem] truncate font-medium text-white sm:max-w-none"
+                >
+                  {programme.title}
+                </span>
+              </li>
+            </ol>
+          </nav>
 
-        {brochureError && (
-          <p className="mt-3 text-xs text-red-300">{brochureError}</p>
-        )}
-      </PageHeader>
-
-      {/* ───────── Section 1: All Programme Details & Brochure Download ───────── */}
-      <section className="section border-b border-white/10 bg-gradient-to-b from-[#05070C] via-[#090E1B] to-[#05070C]">
-        <div className="container-x">
-          {allProgrammes.length > 1 && (
-            <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#0A0F1C] px-5 py-3.5">
-              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan">
-                <GraduationCap className="h-4 w-4" />
-                <span>Switch Internship Track</span>
-              </span>
-              <select
-                aria-label="Switch internship programme"
-                value={programme._id}
-                onChange={handleProgrammeSwitch}
-                className="rounded-xl border border-white/15 bg-[#05070C] px-3.5 py-2 text-sm text-white outline-none focus:border-electric"
-              >
-                {allProgrammes.map((p) => (
-                  <option key={p._id} value={p._id}>
-                    {p.title} ({p.domain})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
-            {/* Left Column: Poster + Brochure Card */}
-            <Reveal className="space-y-6 lg:sticky lg:top-24">
-              {programme.posterUrl && (
-                <div className="overflow-hidden rounded-3xl border border-white/15 bg-[#0A0F1C] p-3 shadow-2xl shadow-black/70">
-                  <img
-                    src={programme.posterUrl}
-                    alt={`${programme.title} poster`}
-                    className="mx-auto max-h-[30rem] w-full rounded-2xl object-contain"
+          <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
+            {/* Hero Left */}
+            <motion.div
+              initial={reduce ? false : { opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan/35 bg-cyan/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan">
+                  <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{programme.domain}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-white/80">
+                  <MonitorSmartphone
+                    className="h-3.5 w-3.5 text-cyan"
+                    aria-hidden="true"
                   />
-                </div>
-              )}
+                  <span>{programme.trainingFormat || "Online"}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-white/80">
+                  <CalendarClock
+                    className="h-3.5 w-3.5 text-cyan"
+                    aria-hidden="true"
+                  />
+                  <span>{programme.duration || "Duration TBA"}</span>
+                </span>
+              </div>
 
-              {/* Brochure Download Card */}
-              <div className="rounded-3xl border border-cyan/30 bg-gradient-to-br from-[#0D162D] via-[#090F1E] to-[#072631] p-6 shadow-xl">
-                <div className="flex items-start gap-3.5">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan/15 text-cyan">
-                    <FileText className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan">
-                      Programme Brochure
-                    </p>
-                    <h2 className="mt-1 text-lg font-extrabold text-white">
-                      Download Official PDF Brochure
-                    </h2>
-                    <p className="mt-1.5 text-xs leading-relaxed text-white/70">
-                      Save the full syllabus overview, schedule details,
-                      eligibility, fee breakdown, and enrollment steps for{" "}
-                      <strong className="text-white">{programme.title}</strong>.
-                    </p>
-                  </div>
+              <h1 className="mt-5 text-3xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl">
+                {programme.title}
+              </h1>
+
+              <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/75 sm:text-base lg:text-lg">
+                {programme.description}
+              </p>
+
+              {/* Quick Key Metrics Bar */}
+              <div className="mt-6 grid grid-cols-2 gap-3 sm:max-w-lg sm:grid-cols-3">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/45">
+                    Programme Fee
+                  </p>
+                  <p className="mt-1 truncate text-sm font-extrabold text-cyan sm:text-base">
+                    {feeDisplay}
+                  </p>
                 </div>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/45">
+                    Duration
+                  </p>
+                  <p className="mt-1 truncate text-sm font-bold text-white sm:text-base">
+                    {programme.duration || "TBA"}
+                  </p>
+                </div>
+                <div className="col-span-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 sm:col-span-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/45">
+                    Outcome
+                  </p>
+                  <p className="mt-1 flex items-center gap-1.5 text-sm font-bold text-white sm:text-base">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-cyan" />
+                    <span>Verified Cert</span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <Button
+                  type="button"
+                  onClick={() => scrollToSection("apply-form")}
+                  className="group relative w-full overflow-hidden shadow-lg shadow-electric/35 sm:w-auto"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="shimmer-sweep absolute inset-0"
+                  />
+                  <span className="relative">Proceed to Application Form</span>
+                  <ArrowRight className="relative h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </Button>
 
                 <Button
                   type="button"
+                  variant="onDark"
                   disabled={downloadingBrochure}
                   onClick={handleDownloadBrochure}
-                  className="mt-5 w-full"
+                  className="w-full sm:w-auto"
                 >
                   {downloadingBrochure ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Preparing PDF…</span>
-                    </>
+                    <Loader2 className="h-4 w-4 animate-spin text-cyan" />
+                  ) : brochureDownloaded ? (
+                    <Check className="h-4 w-4 text-emerald-400" />
                   ) : (
-                    <>
-                      <Download className="h-4 w-4" />
-                      <span>Download Brochure (PDF)</span>
-                    </>
+                    <Download className="h-4 w-4 text-cyan" />
                   )}
+                  <span>
+                    {downloadingBrochure
+                      ? "Preparing PDF…"
+                      : brochureDownloaded
+                        ? "Brochure Downloaded"
+                        : "Download Brochure (PDF)"}
+                  </span>
                 </Button>
               </div>
+
+              {brochureError && (
+                <p className="mt-3 text-xs text-red-300">{brochureError}</p>
+              )}
+            </motion.div>
+
+            {/* Hero Right: Poster / Visual Showcase Card */}
+            <motion.div
+              initial={reduce ? false : { opacity: 0, y: 20, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.55, delay: 0.1 }}
+              className="relative"
+            >
+              <div
+                aria-hidden="true"
+                className="absolute -inset-1 rounded-[2rem] bg-gradient-to-br from-electric/30 via-transparent to-cyan/30 opacity-60 blur-xl"
+              />
+              <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-[#0A0F1C]/95 p-3 shadow-2xl shadow-black/80 sm:p-4">
+                {programme.posterUrl ? (
+                  <img
+                    src={programme.posterUrl}
+                    alt={`${programme.title} poster`}
+                    className="mx-auto max-h-[26rem] w-full rounded-2xl object-contain bg-[#05070C]"
+                  />
+                ) : (
+                  <div className="relative flex aspect-[16/11] w-full flex-col items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-electric/30 via-[#0A0F1C] to-cyan/20 p-6 text-center">
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 opacity-[0.07]"
+                      style={{
+                        backgroundImage:
+                          "linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)",
+                        backgroundSize: "32px 32px",
+                      }}
+                    />
+                    <span className="relative flex h-20 w-20 items-center justify-center rounded-2xl border border-white/15 bg-[#05070C]/80 text-cyan shadow-glow">
+                      <DomainIcon className="h-10 w-10" />
+                    </span>
+                    <p className="relative mt-4 text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+                      SRAVORA Training Track
+                    </p>
+                    <p className="relative mt-1 text-lg font-extrabold text-white">
+                      {programme.title}
+                    </p>
+                  </div>
+                )}
+
+                {allProgrammes.length > 1 && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#05070C]/90 px-3.5 py-2.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-white/55">
+                      Switch Track
+                    </span>
+                    <select
+                      aria-label="Switch internship programme"
+                      value={programme._id}
+                      onChange={handleProgrammeSwitch}
+                      className="min-w-0 flex-1 rounded-lg border border-white/15 bg-[#0A0F1C] px-2.5 py-1.5 text-xs font-semibold text-white outline-none focus:border-electric sm:max-w-[230px]"
+                    >
+                      {allProgrammes.map((p) => (
+                        <option key={p._id} value={p._id}>
+                          {p.title} ({p.domain})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* ───────── Sticky Section Sub-Navigation ───────── */}
+      <div className="sticky top-16 z-30 border-b border-white/10 bg-[#05070C]/85 backdrop-blur-xl sm:top-[72px]">
+        <nav
+          aria-label="Programme sections"
+          className="container-x flex items-center justify-between gap-3 py-2.5"
+        >
+          <div className="flex gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {sectionNavLinks.map(([secId, label]) => (
+              <button
+                key={secId}
+                type="button"
+                onClick={() => scrollToSection(secId)}
+                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                  activeSection === secId
+                    ? "bg-electric text-white shadow-glow"
+                    : "text-white/60 hover:bg-white/[0.06] hover:text-white"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <Link
+            to="/careers#internships"
+            className="hidden shrink-0 items-center gap-1 text-xs font-semibold text-white/60 transition hover:text-cyan sm:inline-flex"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>All Internships</span>
+          </Link>
+        </nav>
+      </div>
+
+      {/* ───────── Section 1: Details, Curriculum & Brochure ───────── */}
+      <section className="border-b border-white/10 bg-gradient-to-b from-[#05070C] via-[#090E1B] to-[#05070C] py-14 sm:py-20">
+        <div className="container-x space-y-14">
+          {/* Overview + Eligibility */}
+          <div
+            id="overview"
+            className="scroll-mt-36 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]"
+          >
+            <Reveal>
+              <SpotlightPanel className="h-full p-6 sm:p-8">
+                <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>Programme Overview</span>
+                </p>
+                <h2 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">
+                  About This Track
+                </h2>
+                <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-white/80 sm:text-base">
+                  {programme.description}
+                </p>
+
+                <div className="mt-6 border-t border-white/10 pt-5">
+                  <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-white/55">
+                    Who Should Apply (Eligibility)
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-white/75">
+                    {programme.eligibility ||
+                      "Open to college students, freshers, and aspiring developers eager to gain hands-on project experience."}
+                  </p>
+                </div>
+              </SpotlightPanel>
             </Reveal>
 
-            {/* Right Column: Complete Programme Information */}
-            <div className="space-y-6">
-              {/* 3 Key Info Cards */}
-              <Reveal>
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5">
-                    <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/50">
-                      <CalendarClock className="h-4 w-4 text-cyan" />
-                      <span>Duration</span>
-                    </p>
-                    <p className="mt-2 text-base font-extrabold text-white">
-                      {programme.duration || "To be announced"}
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5">
-                    <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/50">
-                      <MonitorSmartphone className="h-4 w-4 text-cyan" />
-                      <span>Training Format</span>
-                    </p>
-                    <p className="mt-2 text-base font-extrabold text-white">
-                      {programme.trainingFormat || "Online"}
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5">
-                    <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/50">
-                      <CreditCard className="h-4 w-4 text-cyan" />
-                      <span>Programme Fee</span>
-                    </p>
-                    <p className="mt-2 text-base font-extrabold text-cyan">
-                      {feeDisplay}
-                    </p>
-                  </div>
-                </div>
-              </Reveal>
-
-              {/* Overview & Eligibility */}
-              <Reveal delay={0.05}>
-                <div className="rounded-3xl border border-white/10 bg-[#0A0F1C] p-6 sm:p-8">
-                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
-                    Programme Overview
-                  </p>
-                  <h2 className="mt-2 text-2xl font-extrabold text-white">
-                    About This Track
-                  </h2>
-                  <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-white/80 sm:text-base">
-                    {programme.description}
-                  </p>
-
-                  <div className="mt-6 border-t border-white/10 pt-5">
-                    <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-white/55">
-                      Eligibility
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-white/75">
-                      {programme.eligibility ||
-                        "Open to college students, freshers, and aspiring developers eager to gain hands-on project experience."}
-                    </p>
-                  </div>
-                </div>
-              </Reveal>
-
-              {/* Learning Objectives & Benefits */}
-              <Reveal delay={0.1}>
-                <div className="rounded-3xl border border-white/10 bg-[#0A0F1C] p-6 sm:p-8">
-                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
-                    Curriculum &amp; Outcomes
-                  </p>
-                  <h2 className="mt-2 text-xl font-extrabold text-white sm:text-2xl">
-                    What You Will Learn &amp; Receive
-                  </h2>
-                  <ul className="mt-5 grid gap-3 sm:grid-cols-2">
-                    {highlights.map((item) => (
-                      <li
-                        key={item}
-                        className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-[#05070C] p-3.5 text-sm text-white/85"
-                      >
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-cyan" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  {programme.learningObjectives?.length > 0 && (
-                    <div className="mt-6 border-t border-white/10 pt-5">
-                      <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-white/55">
-                        Included Participant Benefits
-                      </h3>
-                      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                        {participantBenefits.map((b) => (
-                          <li
-                            key={b}
-                            className="flex items-center gap-2 text-xs text-white/70"
-                          >
-                            <Check className="h-3.5 w-3.5 shrink-0 text-cyan" />
-                            <span>{b}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  <p className="mt-5 flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.025] p-3 text-xs leading-relaxed text-white/60">
-                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-cyan" />
-                    <span>
-                      This is a paid educational training and internship
-                      programme. Completion provides hands-on project experience
-                      and a verified certificate, not guaranteed employment.
-                    </span>
-                  </p>
-                </div>
-              </Reveal>
-
-              {/* Discount / Offer Callout */}
-              <Reveal delay={0.14}>
-                <div className="rounded-3xl border border-cyan/40 bg-gradient-to-r from-electric/20 via-[#0E1833] to-cyan/15 p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="min-w-0 flex-1">
+            <Reveal delay={0.08}>
+              <div className="flex h-full flex-col justify-between gap-4">
+                <SpotlightPanel className="p-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan/40 bg-cyan/15 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-cyan">
                         <Tag className="h-3 w-3" />
-                        <span>Student Cohort Offer</span>
+                        <span>Cohort Enrollment</span>
                       </span>
-                      <h3 className="mt-2 text-lg font-extrabold text-white">
-                        Ready to Apply for {programme.title}?
+                      <h3 className="mt-2.5 text-xl font-extrabold text-white">
+                        {feeDisplay}
                       </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-white/75">
-                        {programme.programmeFee?.feeNote &&
-                        programme.programmeFee.feeNote !==
-                          "Fee details will be shared before enrollment"
-                          ? programme.programmeFee.feeNote
-                          : "Seats are limited per cohort. Fill out the application form below to reserve your seat."}
-                      </p>
                     </div>
-                    {hasFee && (
-                      <div className="rounded-2xl border border-white/15 bg-[#05070C]/85 px-5 py-3 text-center">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-white/50">
-                          Programme Fee
-                        </p>
-                        <p className="text-xl font-extrabold text-cyan">
-                          {feeDisplay}
-                        </p>
-                      </div>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-electric/15 text-cyan">
+                      <CreditCard className="h-5 w-5" />
+                    </span>
+                  </div>
+                  <p className="mt-2.5 text-xs leading-relaxed text-white/70 sm:text-sm">
+                    {programme.programmeFee?.feeNote &&
+                    programme.programmeFee.feeNote !==
+                      "Fee details will be shared before enrollment"
+                      ? programme.programmeFee.feeNote
+                      : "Seats are limited per cohort. Complete the application form below and upload payment proof to lock in your seat."}
+                  </p>
+                </SpotlightPanel>
+
+                <SpotlightPanel className="p-6">
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan">
+                    4-Step Onboarding
+                  </p>
+                  <ol className="mt-4 space-y-3 text-xs sm:text-sm">
+                    {[
+                      "Review programme curriculum & brochure",
+                      "Submit personal details, skills & resume",
+                      "Pay programme fee & upload payment screenshot",
+                      "Receive Student Portal login & mentor assignment",
+                    ].map((stepText, idx) => (
+                      <li key={stepText} className="flex items-start gap-3">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-electric/20 font-mono text-[11px] font-bold text-cyan">
+                          0{idx + 1}
+                        </span>
+                        <span className="text-white/80">{stepText}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </SpotlightPanel>
+              </div>
+            </Reveal>
+          </div>
+
+          {/* Curriculum & Outcomes */}
+          <div id="curriculum" className="scroll-mt-36">
+            <Reveal>
+              <div className="rounded-3xl border border-white/10 bg-[#0A0F1C] p-6 sm:p-9">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+                      Curriculum &amp; Outcomes
+                    </p>
+                    <h2 className="mt-1.5 text-2xl font-extrabold text-white sm:text-3xl">
+                      What You Will Learn &amp; Build
+                    </h2>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-semibold text-white/75">
+                    <Award className="h-3.5 w-3.5 text-cyan" />
+                    <span>Project-Based Learning</span>
+                  </span>
+                </div>
+
+                <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {highlights.map((item, idx) => (
+                    <li
+                      key={item}
+                      className="flex items-start gap-3 rounded-2xl border border-white/10 bg-[#05070C] p-4 transition hover:border-cyan/40"
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan/15 font-mono text-xs font-bold text-cyan">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <span className="text-sm font-medium leading-relaxed text-white/85">
+                        {item}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                {programme.learningObjectives?.length > 0 && (
+                  <div className="mt-7 border-t border-white/10 pt-6">
+                    <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-white/55">
+                      Included Participant Benefits
+                    </h3>
+                    <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      {participantBenefits.map((b) => (
+                        <li
+                          key={b}
+                          className="flex items-center gap-2 text-xs font-medium text-white/75 sm:text-sm"
+                        >
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-cyan" />
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <p className="mt-6 flex items-start gap-2.5 rounded-2xl border border-white/10 bg-white/[0.025] p-4 text-xs leading-relaxed text-white/60">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-cyan" />
+                  <span>
+                    This is a paid educational training and internship
+                    programme. Completion provides hands-on project experience
+                    and a QR-verified completion certificate, not guaranteed job
+                    placement.
+                  </span>
+                </p>
+              </div>
+            </Reveal>
+          </div>
+
+          {/* Dedicated Brochure Download Showcase */}
+          <div id="brochure" className="scroll-mt-36">
+            <Reveal>
+              <div className="relative overflow-hidden rounded-3xl border border-cyan/35 bg-gradient-to-br from-[#0F1B3A] via-[#0A1124] to-[#072C38] p-6 shadow-2xl sm:p-10">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-cyan/20 blur-[90px]"
+                />
+                <div className="relative grid items-center gap-8 lg:grid-cols-[1.2fr_0.8fr]">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan/40 bg-cyan/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan">
+                      <FileText className="h-3.5 w-3.5" />
+                      <span>Official Programme Brochure</span>
+                    </span>
+                    <h2 className="mt-3 text-2xl font-extrabold text-white sm:text-3xl">
+                      Download Complete Brochure (PDF)
+                    </h2>
+                    <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base">
+                      Want to review the details offline or share with your
+                      faculty / parents? Grab the official PDF brochure for{" "}
+                      <strong className="text-white">{programme.title}</strong>.
+                    </p>
+
+                    <ul className="mt-5 grid gap-2.5 sm:grid-cols-2">
+                      {brochureIncludes.map((item) => (
+                        <li
+                          key={item}
+                          className="flex items-start gap-2 text-xs text-white/80 sm:text-sm"
+                        >
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-cyan" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <Button
+                        type="button"
+                        disabled={downloadingBrochure}
+                        onClick={handleDownloadBrochure}
+                        className="w-full shadow-lg shadow-electric/30 sm:w-auto"
+                      >
+                        {downloadingBrochure ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <span>Preparing Brochure…</span>
+                          </>
+                        ) : brochureDownloaded ? (
+                          <>
+                            <Check className="h-4 w-4" />
+                            <span>Brochure Downloaded!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Download className="h-4 w-4" />
+                            <span>Download Brochure (PDF)</span>
+                          </>
+                        )}
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="onDark"
+                        onClick={() => scrollToSection("apply-form")}
+                        className="w-full sm:w-auto"
+                      >
+                        <span>Skip to Application Form</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    {brochureError && (
+                      <p className="mt-3 text-xs text-red-300">
+                        {brochureError}
+                      </p>
                     )}
                   </div>
+
+                  {/* Visual Brochure Card Preview */}
+                  <div className="mx-auto w-full max-w-xs">
+                    <div className="rounded-2xl border border-white/15 bg-[#05070C]/90 p-5 shadow-2xl">
+                      <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-cyan">
+                          SRAVORA PDF
+                        </span>
+                        <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-white/75">
+                          A4 · PDF
+                        </span>
+                      </div>
+                      <p className="mt-4 text-xs font-bold uppercase tracking-wider text-white/45">
+                        {programme.domain}
+                      </p>
+                      <p className="mt-1 text-base font-extrabold leading-snug text-white">
+                        {programme.title}
+                      </p>
+                      <div className="mt-4 space-y-2">
+                        <div className="h-2 w-full rounded bg-white/10" />
+                        <div className="h-2 w-5/6 rounded bg-white/10" />
+                        <div className="h-2 w-2/3 rounded bg-cyan/30" />
+                      </div>
+                      <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3 text-[11px] text-white/60">
+                        <span>{programme.duration || "Duration TBA"}</span>
+                        <span className="font-bold text-cyan">{feeDisplay}</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </Reveal>
-            </div>
+              </div>
+            </Reveal>
           </div>
         </div>
       </section>
 
       {/* ───────── Section 2: Application Form ───────── */}
-      <section id="apply-form" className="section scroll-mt-24 bg-[#05070C]">
+      <section
+        id="apply-form"
+        className="section scroll-mt-32 bg-[#05070C]"
+      >
         <div className="container-x max-w-3xl">
           <Reveal>
-            <div className="rounded-3xl border border-white/15 bg-[#0A0F1C] p-6 shadow-2xl shadow-black/70 sm:p-10">
+            <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-[#0A0F1C] p-5 shadow-2xl shadow-black/75 sm:p-10">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-electric/80 to-transparent"
+              />
+
               <div className="border-b border-white/10 pb-6">
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
-                  Step-by-Step Enrollment
-                </p>
-                <h2 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
-                  Apply for {programme.title}
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Online Application</span>
+                    </p>
+                    <h2 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
+                      Apply for {programme.title}
+                    </h2>
+                  </div>
+
+                  {allProgrammes.length > 1 && !submittedData && (
+                    <select
+                      aria-label="Change selected internship track"
+                      value={programme._id}
+                      onChange={handleProgrammeSwitch}
+                      className="w-full rounded-xl border border-white/15 bg-[#05070C] px-3 py-2 text-xs font-semibold text-white outline-none focus:border-electric sm:w-auto"
+                    >
+                      {allProgrammes.map((p) => (
+                        <option key={p._id} value={p._id}>
+                          Track: {p.title}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
 
                 {!submittedData && !applicationsPaused && (
                   <ol
                     aria-label="Application progress"
-                    className="mt-5 flex flex-wrap items-center gap-y-2 text-xs font-semibold"
+                    className="mt-6 grid grid-cols-2 gap-3 text-xs font-semibold"
                   >
-                    {["Applicant Details & Resume", "Payment & Proof"].map(
+                    {["1. Details & Resume", "2. Fee & Payment Proof"].map(
                       (label, i) => {
                         const stepNum = i + 1;
                         const state =
@@ -720,14 +1104,20 @@ export default function InternshipDetails() {
                             aria-current={
                               state === "active" ? "step" : undefined
                             }
-                            className="flex items-center"
+                            className={`flex items-center gap-2.5 rounded-2xl border p-3 transition ${
+                              state === "done"
+                                ? "border-cyan/40 bg-cyan/10 text-cyan"
+                                : state === "active"
+                                  ? "border-electric/60 bg-electric/15 text-white shadow-glow"
+                                  : "border-white/10 bg-[#05070C] text-white/45"
+                            }`}
                           >
                             <span
-                              className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold transition ${
+                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
                                 state === "done"
                                   ? "bg-cyan text-[#05070C]"
                                   : state === "active"
-                                    ? "bg-electric text-white shadow-glow"
+                                    ? "bg-electric text-white"
                                     : "bg-white/10 text-white/45"
                               }`}
                             >
@@ -737,23 +1127,7 @@ export default function InternshipDetails() {
                                 stepNum
                               )}
                             </span>
-                            <span
-                              className={`ml-2 ${
-                                state === "todo"
-                                  ? "text-white/40"
-                                  : "text-white"
-                              }`}
-                            >
-                              {label}
-                            </span>
-                            {i === 0 && (
-                              <span
-                                aria-hidden="true"
-                                className={`mx-3 h-px w-8 sm:w-12 ${
-                                  step > 1 ? "bg-cyan/60" : "bg-white/15"
-                                }`}
-                              />
-                            )}
+                            <span className="truncate">{label}</span>
                           </li>
                         );
                       },
@@ -773,18 +1147,36 @@ export default function InternshipDetails() {
                   .
                 </div>
               ) : submittedData ? (
-                <div
+                <motion.div
                   role="status"
+                  initial={reduce ? false : { opacity: 0, scale: 0.98 }}
+                  animate={{ opacity: 1, scale: 1 }}
                   className="mt-6 rounded-2xl border border-cyan/40 bg-cyan/10 p-6 text-center sm:p-8"
                 >
-                  <CheckCircle2 className="mx-auto h-10 w-10 text-cyan" />
-                  <h3 className="mt-4 text-xl font-extrabold text-white">
-                    Application &amp; Payment Proof Submitted
+                  <CheckCircle2 className="mx-auto h-11 w-11 text-cyan" />
+                  <h3 className="mt-4 text-xl font-extrabold text-white sm:text-2xl">
+                    Application &amp; Payment Proof Submitted!
                   </h3>
-                  <p className="mt-2 font-mono text-sm font-bold text-cyan">
-                    Reference ID: {submittedData.applicationRefId}
-                  </p>
-                  <p className="mt-3 text-sm leading-relaxed text-white/75">
+
+                  <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-xl border border-cyan/30 bg-[#05070C]/80 px-4 py-2">
+                    <span className="font-mono text-sm font-bold text-cyan">
+                      {submittedData.applicationRefId}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={copyRefId}
+                      className="rounded p-1 text-white/60 hover:bg-white/10 hover:text-white"
+                      title="Copy Reference ID"
+                    >
+                      {copiedRef ? (
+                        <Check className="h-3.5 w-3.5 text-cyan" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+
+                  <p className="mt-4 text-sm leading-relaxed text-white/80">
                     Thank you,{" "}
                     <span className="font-semibold text-white">
                       {submittedData.fullName}
@@ -795,9 +1187,14 @@ export default function InternshipDetails() {
                     </span>{" "}
                     have been received. Once our team verifies your payment and
                     approves enrollment, your Student Dashboard login
-                    credentials will be sent to {submittedData.email}.
+                    credentials will be sent to{" "}
+                    <span className="font-semibold text-cyan">
+                      {submittedData.email}
+                    </span>
+                    .
                   </p>
-                  <div className="mt-6 flex flex-wrap justify-center gap-3">
+
+                  <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
                     <Button
                       type="button"
                       variant="secondary"
@@ -809,499 +1206,595 @@ export default function InternshipDetails() {
                       Back to Internships
                     </Button>
                   </div>
-                </div>
-              ) : step === 1 ? (
-                <form
-                  onSubmit={handleNextToPayment}
-                  noValidate
-                  className="mt-6 space-y-4"
-                >
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="intern-fullName"
-                        className="text-sm font-semibold text-white"
-                      >
-                        Full Name <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="intern-fullName"
-                        type="text"
-                        autoComplete="name"
-                        placeholder="Aarav Sharma"
-                        value={formValues.fullName}
-                        onChange={handleFieldChange("fullName")}
-                        aria-invalid={!!errors.fullName}
-                        className={inputClass}
-                      />
-                      {errors.fullName && (
-                        <p className="mt-1 text-xs text-red-400">
-                          {errors.fullName}
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="intern-email"
-                        className="text-sm font-semibold text-white"
-                      >
-                        Email Address <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="intern-email"
-                        type="email"
-                        autoComplete="email"
-                        placeholder="you@example.com"
-                        value={formValues.email}
-                        onChange={handleFieldChange("email")}
-                        aria-invalid={!!errors.email}
-                        className={inputClass}
-                      />
-                      {errors.email && (
-                        <p className="mt-1 text-xs text-red-400">
-                          {errors.email}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="intern-phone"
-                        className="text-sm font-semibold text-white"
-                      >
-                        Phone Number <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="intern-phone"
-                        type="tel"
-                        autoComplete="tel"
-                        placeholder="+91 98765 43210"
-                        value={formValues.phone}
-                        onChange={handleFieldChange("phone")}
-                        aria-invalid={!!errors.phone}
-                        className={inputClass}
-                      />
-                      {errors.phone && (
-                        <p className="mt-1 text-xs text-red-400">
-                          {errors.phone}
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="intern-programme"
-                        className="text-sm font-semibold text-white"
-                      >
-                        Selected Programme
-                      </label>
-                      <input
-                        id="intern-programme"
-                        type="text"
-                        readOnly
-                        value={`${programme.title} (${programme.domain})`}
-                        className={`${inputClass} cursor-not-allowed opacity-80`}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="intern-college"
-                      className="text-sm font-semibold text-white"
-                    >
-                      College / University{" "}
-                      <span className="text-red-400">*</span>
-                    </label>
-                    <input
-                      id="intern-college"
-                      type="text"
-                      placeholder="Institute / University name"
-                      value={formValues.college}
-                      onChange={handleFieldChange("college")}
-                      aria-invalid={!!errors.college}
-                      className={inputClass}
-                    />
-                    {errors.college && (
-                      <p className="mt-1 text-xs text-red-400">
-                        {errors.college}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="intern-degree"
-                        className="text-sm font-semibold text-white"
-                      >
-                        Degree <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="intern-degree"
-                        type="text"
-                        placeholder="e.g., B.Tech CSE"
-                        value={formValues.degree}
-                        onChange={handleFieldChange("degree")}
-                        aria-invalid={!!errors.degree}
-                        className={inputClass}
-                      />
-                      {errors.degree && (
-                        <p className="mt-1 text-xs text-red-400">
-                          {errors.degree}
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="intern-academicYear"
-                        className="text-sm font-semibold text-white"
-                      >
-                        Current Year <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="intern-academicYear"
-                        type="text"
-                        placeholder="e.g., 3rd Year / Graduate"
-                        value={formValues.academicYear}
-                        onChange={handleFieldChange("academicYear")}
-                        aria-invalid={!!errors.academicYear}
-                        className={inputClass}
-                      />
-                      {errors.academicYear && (
-                        <p className="mt-1 text-xs text-red-400">
-                          {errors.academicYear}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="intern-skills"
-                      className="text-sm font-semibold text-white"
-                    >
-                      Technical Skills <span className="text-red-400">*</span>
-                    </label>
-                    <input
-                      id="intern-skills"
-                      type="text"
-                      placeholder="e.g., React, JavaScript, Node.js, Figma, Git"
-                      value={formValues.skills}
-                      onChange={handleFieldChange("skills")}
-                      aria-invalid={!!errors.skills}
-                      className={inputClass}
-                    />
-                    {errors.skills && (
-                      <p className="mt-1 text-xs text-red-400">
-                        {errors.skills}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="intern-resume"
-                      className="text-sm font-semibold text-white"
-                    >
-                      Resume Upload <span className="text-red-400">*</span>
-                    </label>
-                    <label
-                      htmlFor="intern-resume"
-                      className={`mt-1.5 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3.5 transition ${
-                        errors.resume
-                          ? "border-red-500 bg-red-500/5"
-                          : "border-white/20 bg-[#05070C] hover:border-cyan/60 hover:bg-white/[0.03]"
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-electric/15 text-cyan">
-                          {resumeFile ? (
-                            <FileText className="h-4 w-4" />
-                          ) : (
-                            <Upload className="h-4 w-4" />
-                          )}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-white">
-                            {resumeFile
-                              ? resumeFile.name
-                              : "Upload PDF, DOC, or DOCX file"}
-                          </p>
-                          <p className="text-xs text-white/45">
-                            {resumeFile
-                              ? `${(resumeFile.size / 1024).toFixed(0)} KB`
-                              : "Max file size: 5 MB"}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="shrink-0 rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-white">
-                        {resumeFile ? "Replace" : "Browse"}
-                      </span>
-                    </label>
-                    <input
-                      id="intern-resume"
-                      type="file"
-                      accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                      onChange={handleResumeChange}
-                      aria-invalid={!!errors.resume}
-                      className="sr-only"
-                    />
-                    {errors.resume && (
-                      <p className="mt-1 text-xs text-red-400">
-                        {errors.resume}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="intern-motivation"
-                      className="text-sm font-semibold text-white"
-                    >
-                      Why do you want to join SRAVORA?{" "}
-                      <span className="text-red-400">*</span>
-                    </label>
-                    <textarea
-                      id="intern-motivation"
-                      rows={3}
-                      placeholder="Share your learning goals and what you hope to build during the programme."
-                      value={formValues.motivation}
-                      onChange={handleFieldChange("motivation")}
-                      aria-invalid={!!errors.motivation}
-                      className={inputClass}
-                    />
-                    {errors.motivation && (
-                      <p className="mt-1 text-xs text-red-400">
-                        {errors.motivation}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      to="/careers#internships"
-                    >
-                      <ArrowLeft className="h-4 w-4" />
-                      <span>All Internships</span>
-                    </Button>
-                    <Button type="submit" className="group">
-                      <span>Continue to Payment</span>
-                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                    </Button>
-                  </div>
-                </form>
+                </motion.div>
               ) : (
-                <form
-                  onSubmit={handleSubmit}
-                  noValidate
-                  className="mt-6 space-y-5"
-                >
-                  <div className="rounded-2xl border border-cyan/30 bg-[#05070C] p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wider text-cyan">
-                          Selected Programme
-                        </p>
-                        <p className="mt-0.5 text-sm font-bold text-white">
-                          {programme.title}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xs text-white/50">Programme Fee</p>
-                        <p className="text-base font-extrabold text-cyan">
-                          {feeDisplay}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 grid items-center gap-5 sm:grid-cols-[200px_1fr]">
-                      <div className="flex flex-col items-center justify-center rounded-2xl border border-white/15 bg-white p-3">
-                        {scannerImageSrc ? (
-                          <img
-                            src={scannerImageSrc}
-                            alt="SRAVORA Technologies Bank Payment Scanner"
-                            className="h-44 w-44 object-contain"
+                <AnimatePresence mode="wait">
+                  {step === 1 ? (
+                    <motion.form
+                      key="step-1"
+                      initial={reduce ? false : { opacity: 0, x: -12 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={reduce ? false : { opacity: 0, x: -12 }}
+                      transition={{ duration: 0.22 }}
+                      onSubmit={handleNextToPayment}
+                      noValidate
+                      className="mt-6 space-y-4"
+                    >
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="intern-fullName"
+                            className="text-sm font-semibold text-white"
+                          >
+                            Full Name <span className="text-red-400">*</span>
+                          </label>
+                          <input
+                            id="intern-fullName"
+                            type="text"
+                            autoComplete="name"
+                            placeholder="Aarav Sharma"
+                            value={formValues.fullName}
+                            onChange={handleFieldChange("fullName")}
+                            aria-invalid={!!errors.fullName}
+                            className={inputClass}
                           />
-                        ) : (
-                          <div className="flex h-44 w-44 flex-col items-center justify-center text-center text-xs text-slate-600">
-                            <QrCode className="mb-2 h-10 w-10 text-slate-400" />
-                            <span>
-                              Bank scanner not configured yet. Contact{" "}
-                              {siteSettings?.supportEmail ||
-                                "hello@sravoratechnologies.com"}
-                            </span>
-                          </div>
-                        )}
-                      </div>
+                          {errors.fullName && (
+                            <p className="mt-1 text-xs text-red-400">
+                              {errors.fullName}
+                            </p>
+                          )}
+                        </div>
 
-                      <div className="space-y-2.5 text-xs text-white/75">
-                        <p className="text-sm font-bold text-white">
-                          Scan &amp; Pay to{" "}
-                          {siteSettings?.paymentAccountName ||
-                            "SRAVORA Technologies"}
-                        </p>
-                        {siteSettings?.paymentUpiId && (
-                          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2">
-                            <span className="text-white/50">UPI ID:</span>
-                            <span className="font-mono font-bold text-cyan">
-                              {siteSettings.paymentUpiId}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={copyUpi}
-                              className="ml-auto inline-flex items-center gap-1 rounded border border-white/15 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-white/10"
-                            >
-                              {copiedUpi ? (
-                                <Check className="h-3 w-3 text-cyan" />
-                              ) : (
-                                <Copy className="h-3 w-3" />
-                              )}
-                              <span>{copiedUpi ? "Copied" : "Copy"}</span>
-                            </button>
-                          </div>
-                        )}
-                        {siteSettings?.paymentBankDetails && (
-                          <p className="whitespace-pre-line rounded-lg border border-white/10 bg-white/[0.03] p-2.5 text-white/70">
-                            {siteSettings.paymentBankDetails}
-                          </p>
-                        )}
-                        <p className="text-white/55">
-                          After completing payment, take a screenshot of the
-                          payment confirmation and upload it below.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="intern-utr"
-                      className="text-sm font-semibold text-white"
-                    >
-                      Transaction / UTR Reference ID{" "}
-                      <span className="font-normal text-white/45">
-                        (optional)
-                      </span>
-                    </label>
-                    <input
-                      id="intern-utr"
-                      type="text"
-                      placeholder="e.g., 412345678901"
-                      value={formValues.paymentTransactionId}
-                      onChange={handleFieldChange("paymentTransactionId")}
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="intern-payment-screenshot"
-                      className="text-sm font-semibold text-white"
-                    >
-                      Upload Payment Screenshot{" "}
-                      <span className="text-red-400">*</span>
-                    </label>
-                    <label
-                      htmlFor="intern-payment-screenshot"
-                      className={`mt-1.5 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3.5 transition ${
-                        errors.paymentScreenshot
-                          ? "border-red-500 bg-red-500/5"
-                          : "border-white/20 bg-[#05070C] hover:border-cyan/60 hover:bg-white/[0.03]"
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-electric/15 text-cyan">
-                          <ImageIcon className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-white">
-                            {paymentFile
-                              ? paymentFile.name
-                              : "Upload PNG, JPG, JPEG, or WEBP screenshot"}
-                          </p>
-                          <p className="text-xs text-white/45">
-                            {paymentFile
-                              ? `${(paymentFile.size / 1024).toFixed(0)} KB`
-                              : "Max file size: 5 MB"}
-                          </p>
+                        <div>
+                          <label
+                            htmlFor="intern-email"
+                            className="text-sm font-semibold text-white"
+                          >
+                            Email Address{" "}
+                            <span className="text-red-400">*</span>
+                          </label>
+                          <input
+                            id="intern-email"
+                            type="email"
+                            autoComplete="email"
+                            placeholder="you@example.com"
+                            value={formValues.email}
+                            onChange={handleFieldChange("email")}
+                            aria-invalid={!!errors.email}
+                            className={inputClass}
+                          />
+                          {errors.email && (
+                            <p className="mt-1 text-xs text-red-400">
+                              {errors.email}
+                            </p>
+                          )}
                         </div>
                       </div>
-                      <span className="shrink-0 rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-white">
-                        {paymentFile ? "Replace" : "Browse"}
-                      </span>
-                    </label>
-                    <input
-                      id="intern-payment-screenshot"
-                      type="file"
-                      accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-                      onChange={handlePaymentFileChange}
-                      aria-invalid={!!errors.paymentScreenshot}
-                      className="sr-only"
-                    />
-                    {errors.paymentScreenshot && (
-                      <p className="mt-1 text-xs text-red-400">
-                        {errors.paymentScreenshot}
-                      </p>
-                    )}
 
-                    {paymentPreviewUrl && (
-                      <div className="mt-3 overflow-hidden rounded-xl border border-white/15 bg-[#05070C] p-2">
-                        <img
-                          src={paymentPreviewUrl}
-                          alt="Payment screenshot preview"
-                          className="mx-auto max-h-48 rounded-lg object-contain"
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="intern-phone"
+                            className="text-sm font-semibold text-white"
+                          >
+                            Phone Number <span className="text-red-400">*</span>
+                          </label>
+                          <input
+                            id="intern-phone"
+                            type="tel"
+                            inputMode="tel"
+                            autoComplete="tel"
+                            placeholder="+91 98765 43210"
+                            value={formValues.phone}
+                            onChange={handleFieldChange("phone")}
+                            aria-invalid={!!errors.phone}
+                            className={inputClass}
+                          />
+                          {errors.phone && (
+                            <p className="mt-1 text-xs text-red-400">
+                              {errors.phone}
+                            </p>
+                          )}
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="intern-programme"
+                            className="text-sm font-semibold text-white"
+                          >
+                            Selected Programme
+                          </label>
+                          <input
+                            id="intern-programme"
+                            type="text"
+                            readOnly
+                            value={`${programme.title} (${programme.domain})`}
+                            className={`${inputClass} cursor-not-allowed opacity-80`}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="intern-college"
+                          className="text-sm font-semibold text-white"
+                        >
+                          College / University{" "}
+                          <span className="text-red-400">*</span>
+                        </label>
+                        <input
+                          id="intern-college"
+                          type="text"
+                          placeholder="Institute / University name"
+                          value={formValues.college}
+                          onChange={handleFieldChange("college")}
+                          aria-invalid={!!errors.college}
+                          className={inputClass}
+                        />
+                        {errors.college && (
+                          <p className="mt-1 text-xs text-red-400">
+                            {errors.college}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="intern-degree"
+                            className="text-sm font-semibold text-white"
+                          >
+                            Degree <span className="text-red-400">*</span>
+                          </label>
+                          <input
+                            id="intern-degree"
+                            type="text"
+                            placeholder="e.g., B.Tech CSE"
+                            value={formValues.degree}
+                            onChange={handleFieldChange("degree")}
+                            aria-invalid={!!errors.degree}
+                            className={inputClass}
+                          />
+                          {errors.degree && (
+                            <p className="mt-1 text-xs text-red-400">
+                              {errors.degree}
+                            </p>
+                          )}
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="intern-academicYear"
+                            className="text-sm font-semibold text-white"
+                          >
+                            Current Year <span className="text-red-400">*</span>
+                          </label>
+                          <input
+                            id="intern-academicYear"
+                            type="text"
+                            placeholder="e.g., 3rd Year / Graduate"
+                            value={formValues.academicYear}
+                            onChange={handleFieldChange("academicYear")}
+                            aria-invalid={!!errors.academicYear}
+                            className={inputClass}
+                          />
+                          {errors.academicYear && (
+                            <p className="mt-1 text-xs text-red-400">
+                              {errors.academicYear}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="intern-skills"
+                          className="text-sm font-semibold text-white"
+                        >
+                          Technical Skills{" "}
+                          <span className="text-red-400">*</span>
+                        </label>
+                        <input
+                          id="intern-skills"
+                          type="text"
+                          placeholder="e.g., React, JavaScript, Node.js, Figma, Git"
+                          value={formValues.skills}
+                          onChange={handleFieldChange("skills")}
+                          aria-invalid={!!errors.skills}
+                          className={inputClass}
+                        />
+                        {errors.skills && (
+                          <p className="mt-1 text-xs text-red-400">
+                            {errors.skills}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="intern-resume"
+                          className="text-sm font-semibold text-white"
+                        >
+                          Resume Upload <span className="text-red-400">*</span>
+                        </label>
+                        <label
+                          htmlFor="intern-resume"
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            setResumeDragging(true);
+                          }}
+                          onDragLeave={() => setResumeDragging(false)}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            setResumeDragging(false);
+                            acceptResumeFile(e.dataTransfer.files?.[0]);
+                          }}
+                          className={`mt-1.5 flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-dashed px-4 py-4 transition ${
+                            errors.resume
+                              ? "border-red-500 bg-red-500/5"
+                              : resumeDragging
+                                ? "border-cyan bg-cyan/10"
+                                : "border-white/20 bg-[#05070C] hover:border-cyan/60 hover:bg-white/[0.03]"
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-electric/15 text-cyan">
+                              {resumeFile ? (
+                                <FileText className="h-5 w-5" />
+                              ) : (
+                                <Upload className="h-5 w-5" />
+                              )}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-white">
+                                {resumeFile
+                                  ? resumeFile.name
+                                  : "Drop resume here or tap to browse"}
+                              </p>
+                              <p className="text-xs text-white/45">
+                                {resumeFile
+                                  ? `${(resumeFile.size / 1024).toFixed(0)} KB · Ready`
+                                  : "PDF, DOC, or DOCX · Max 5 MB"}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-white">
+                            {resumeFile ? "Replace" : "Browse"}
+                          </span>
+                        </label>
+                        <input
+                          id="intern-resume"
+                          type="file"
+                          accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                          onChange={(e) => acceptResumeFile(e.target.files?.[0])}
+                          aria-invalid={!!errors.resume}
+                          className="sr-only"
+                        />
+                        {errors.resume && (
+                          <p className="mt-1 text-xs text-red-400">
+                            {errors.resume}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="intern-motivation"
+                            className="text-sm font-semibold text-white"
+                          >
+                            Why do you want to join SRAVORA?{" "}
+                            <span className="text-red-400">*</span>
+                          </label>
+                          <span
+                            className={`text-[11px] font-medium ${
+                              motivationLength >= 20
+                                ? "text-cyan"
+                                : "text-white/40"
+                            }`}
+                          >
+                            {motivationLength}/20+ chars
+                          </span>
+                        </div>
+                        <textarea
+                          id="intern-motivation"
+                          rows={3}
+                          placeholder="Share your learning goals and what you hope to build during the programme."
+                          value={formValues.motivation}
+                          onChange={handleFieldChange("motivation")}
+                          aria-invalid={!!errors.motivation}
+                          className={inputClass}
+                        />
+                        {errors.motivation && (
+                          <p className="mt-1 text-xs text-red-400">
+                            {errors.motivation}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col-reverse gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          to="/careers#internships"
+                          className="w-full sm:w-auto"
+                        >
+                          <ArrowLeft className="h-4 w-4" />
+                          <span>All Internships</span>
+                        </Button>
+                        <Button type="submit" className="group w-full sm:w-auto">
+                          <span>Continue to Payment</span>
+                          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                        </Button>
+                      </div>
+                    </motion.form>
+                  ) : (
+                    <motion.form
+                      key="step-2"
+                      initial={reduce ? false : { opacity: 0, x: 12 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={reduce ? false : { opacity: 0, x: 12 }}
+                      transition={{ duration: 0.22 }}
+                      onSubmit={handleSubmit}
+                      noValidate
+                      className="mt-6 space-y-5"
+                    >
+                      <div className="rounded-2xl border border-cyan/30 bg-[#05070C] p-4 sm:p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                          <div>
+                            <p className="text-xs font-bold uppercase tracking-wider text-cyan">
+                              Selected Programme
+                            </p>
+                            <p className="mt-0.5 text-sm font-bold text-white">
+                              {programme.title}
+                            </p>
+                          </div>
+                          <div className="text-left sm:text-right">
+                            <p className="text-xs text-white/50">
+                              Programme Fee
+                            </p>
+                            <p className="text-base font-extrabold text-cyan">
+                              {feeDisplay}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-4 grid items-center gap-5 sm:grid-cols-[200px_1fr]">
+                          <div className="mx-auto flex w-fit flex-col items-center justify-center rounded-2xl border border-white/15 bg-white p-3 shadow-lg">
+                            {scannerImageSrc ? (
+                              <img
+                                src={scannerImageSrc}
+                                alt="SRAVORA Technologies Bank Payment Scanner"
+                                className="h-44 w-44 object-contain"
+                              />
+                            ) : (
+                              <div className="flex h-44 w-44 flex-col items-center justify-center text-center text-xs text-slate-600">
+                                <QrCode className="mb-2 h-10 w-10 text-slate-400" />
+                                <span>
+                                  Bank scanner not configured yet. Contact{" "}
+                                  {siteSettings?.supportEmail ||
+                                    "hello@sravoratechnologies.com"}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="space-y-2.5 text-xs text-white/75">
+                            <p className="text-sm font-bold text-white">
+                              Scan &amp; Pay to{" "}
+                              {siteSettings?.paymentAccountName ||
+                                "SRAVORA Technologies"}
+                            </p>
+                            {siteSettings?.paymentUpiId && (
+                              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                                <span className="text-white/50">UPI ID:</span>
+                                <span className="break-all font-mono font-bold text-cyan">
+                                  {siteSettings.paymentUpiId}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={copyUpi}
+                                  className="ml-auto inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/10"
+                                >
+                                  {copiedUpi ? (
+                                    <Check className="h-3 w-3 text-cyan" />
+                                  ) : (
+                                    <Copy className="h-3 w-3" />
+                                  )}
+                                  <span>{copiedUpi ? "Copied" : "Copy"}</span>
+                                </button>
+                              </div>
+                            )}
+                            {siteSettings?.paymentBankDetails && (
+                              <p className="whitespace-pre-line rounded-xl border border-white/10 bg-white/[0.03] p-3 text-white/70">
+                                {siteSettings.paymentBankDetails}
+                              </p>
+                            )}
+                            <p className="text-white/55">
+                              After completing payment, take a screenshot of the
+                              payment confirmation and upload it below.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="intern-utr"
+                          className="text-sm font-semibold text-white"
+                        >
+                          Transaction / UTR Reference ID{" "}
+                          <span className="font-normal text-white/45">
+                            (optional)
+                          </span>
+                        </label>
+                        <input
+                          id="intern-utr"
+                          type="text"
+                          placeholder="e.g., 412345678901"
+                          value={formValues.paymentTransactionId}
+                          onChange={handleFieldChange("paymentTransactionId")}
+                          className={inputClass}
                         />
                       </div>
-                    )}
-                  </div>
 
-                  {submitError && (
-                    <p
-                      role="alert"
-                      className="flex gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200"
-                    >
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{submitError}</span>
-                    </p>
-                  )}
+                      <div>
+                        <label
+                          htmlFor="intern-payment-screenshot"
+                          className="text-sm font-semibold text-white"
+                        >
+                          Upload Payment Screenshot{" "}
+                          <span className="text-red-400">*</span>
+                        </label>
+                        <label
+                          htmlFor="intern-payment-screenshot"
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            setPaymentDragging(true);
+                          }}
+                          onDragLeave={() => setPaymentDragging(false)}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            setPaymentDragging(false);
+                            acceptPaymentFile(e.dataTransfer.files?.[0]);
+                          }}
+                          className={`mt-1.5 flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-dashed px-4 py-4 transition ${
+                            errors.paymentScreenshot
+                              ? "border-red-500 bg-red-500/5"
+                              : paymentDragging
+                                ? "border-cyan bg-cyan/10"
+                                : "border-white/20 bg-[#05070C] hover:border-cyan/60 hover:bg-white/[0.03]"
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-electric/15 text-cyan">
+                              <ImageIcon className="h-5 w-5" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-white">
+                                {paymentFile
+                                  ? paymentFile.name
+                                  : "Drop screenshot here or tap to browse"}
+                              </p>
+                              <p className="text-xs text-white/45">
+                                {paymentFile
+                                  ? `${(paymentFile.size / 1024).toFixed(0)} KB · Ready`
+                                  : "PNG, JPG, JPEG, or WEBP · Max 5 MB"}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-white">
+                            {paymentFile ? "Replace" : "Browse"}
+                          </span>
+                        </label>
+                        <input
+                          id="intern-payment-screenshot"
+                          type="file"
+                          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                          onChange={(e) =>
+                            acceptPaymentFile(e.target.files?.[0])
+                          }
+                          aria-invalid={!!errors.paymentScreenshot}
+                          className="sr-only"
+                        />
+                        {errors.paymentScreenshot && (
+                          <p className="mt-1 text-xs text-red-400">
+                            {errors.paymentScreenshot}
+                          </p>
+                        )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setStep(1)}
-                    >
-                      <ArrowLeft className="h-4 w-4" />
-                      <span>Back to Form</span>
-                    </Button>
-                    <Button
-                      type="submit"
-                      disabled={submitting}
-                      className="disabled:opacity-60"
-                    >
-                      {submitting ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>Submitting…</span>
-                        </>
-                      ) : (
-                        <span>Submit Application &amp; Payment Proof</span>
+                        {paymentPreviewUrl && (
+                          <div className="mt-3 overflow-hidden rounded-2xl border border-white/15 bg-[#05070C] p-3">
+                            <img
+                              src={paymentPreviewUrl}
+                              alt="Payment screenshot preview"
+                              className="mx-auto max-h-52 rounded-lg object-contain"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {submitError && (
+                        <p
+                          role="alert"
+                          className="flex gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200"
+                        >
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                          <span>{submitError}</span>
+                        </p>
                       )}
-                    </Button>
-                  </div>
-                </form>
+
+                      <div className="flex flex-col-reverse gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setStep(1)}
+                          className="w-full sm:w-auto"
+                        >
+                          <ArrowLeft className="h-4 w-4" />
+                          <span>Back to Details</span>
+                        </Button>
+                        <Button
+                          type="submit"
+                          disabled={submitting}
+                          className="w-full disabled:opacity-60 sm:w-auto"
+                        >
+                          {submitting ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              <span>Submitting…</span>
+                            </>
+                          ) : (
+                            <span>Submit Application &amp; Payment Proof</span>
+                          )}
+                        </Button>
+                      </div>
+                    </motion.form>
+                  )}
+                </AnimatePresence>
               )}
             </div>
           </Reveal>
         </div>
       </section>
+
+      {/* ───────── Mobile Sticky Bottom Quick-Action Bar ───────── */}
+      {activeSection !== "apply-form" && !submittedData && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#070B15]/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
+          <div className="mx-auto flex max-w-xl items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-bold text-white">
+                {programme.title}
+              </p>
+              <p className="truncate text-[11px] font-semibold text-cyan">
+                {feeDisplay}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={downloadingBrochure}
+              onClick={handleDownloadBrochure}
+              aria-label="Download brochure PDF"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3 text-xs font-semibold text-white"
+            >
+              {downloadingBrochure ? (
+                <Loader2 className="h-4 w-4 animate-spin text-cyan" />
+              ) : (
+                <Download className="h-4 w-4 text-cyan" />
+              )}
+              <span>Brochure</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection("apply-form")}
+              className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-electric px-4 text-xs font-bold text-white shadow-glow"
+            >
+              <span>Apply</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
