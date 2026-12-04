@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
@@ -44,6 +45,7 @@ const toQuery = (filters, limit = 20) => {
 };
 
 const POSTER_MAX_BYTES = 5 * 1024 * 1024;
+const BROCHURE_MAX_BYTES = 10 * 1024 * 1024;
 
 const validatePosterFile = (file) => {
   if (!/\.(png|jpe?g|webp)$/i.test(file.name)) {
@@ -51,6 +53,16 @@ const validatePosterFile = (file) => {
   }
   if (file.size > POSTER_MAX_BYTES) {
     return "Poster image must be 5 MB or smaller.";
+  }
+  return "";
+};
+
+const validateBrochureFile = (file) => {
+  if (!/\.pdf$/i.test(file.name)) {
+    return "Brochure must be a PDF file.";
+  }
+  if (file.size > BROCHURE_MAX_BYTES) {
+    return "Brochure PDF must be 10 MB or smaller.";
   }
   return "";
 };
@@ -128,6 +140,67 @@ function PosterPicker({
             </button>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// Brochure PDF picker: optional custom PDF (falls back to auto-generated PDF if empty).
+function BrochurePicker({
+  file,
+  existingName,
+  hasExisting,
+  onPick,
+  onClear,
+  onRemoveExisting,
+}) {
+  return (
+    <div>
+      <label className="text-xs text-white/75">
+        Programme Brochure PDF (optional, max 10 MB — auto-generated if empty)
+      </label>
+      <div className="mt-1 flex flex-wrap items-center gap-3 rounded-xl border border-white/15 bg-[#05070C] p-3">
+        <FileText className="h-5 w-5 shrink-0 text-cyan" />
+        <div className="min-w-0 flex-1 text-xs">
+          <p className="truncate font-semibold text-white">
+            {file
+              ? file.name
+              : hasExisting
+                ? existingName || "Custom brochure PDF uploaded"
+                : "Auto-generated SRAVORA PDF brochure"}
+          </p>
+        </div>
+        <label className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/5">
+          <span>{file || hasExisting ? "Replace PDF" : "Upload PDF"}</span>
+          <input
+            type="file"
+            accept=".pdf,application/pdf"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) onPick(f);
+            }}
+          />
+        </label>
+        {file && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="text-xs text-white/60 hover:text-white"
+          >
+            Discard
+          </button>
+        )}
+        {!file && hasExisting && onRemoveExisting && (
+          <button
+            type="button"
+            onClick={onRemoveExisting}
+            className="text-xs text-red-300 hover:text-red-200"
+          >
+            Remove
+          </button>
+        )}
       </div>
     </div>
   );
@@ -264,11 +337,16 @@ export default function AdminDashboard() {
     assignedMentor: "",
     feeAmount: "",
     feeNote: "Fee details will be shared before enrollment",
+    eligibility: "",
+    learningObjectivesText: "",
   });
 
   const [newProgrammePoster, setNewProgrammePoster] = useState(null);
+  const [newProgrammeBrochure, setNewProgrammeBrochure] = useState(null);
   const [editProgrammePoster, setEditProgrammePoster] = useState(null);
   const [removeEditPoster, setRemoveEditPoster] = useState(false);
+  const [editProgrammeBrochure, setEditProgrammeBrochure] = useState(null);
+  const [removeEditBrochure, setRemoveEditBrochure] = useState(false);
   const [savingProgramme, setSavingProgramme] = useState(false);
 
   // Edit job opening
@@ -301,6 +379,8 @@ export default function AdminDashboard() {
     trainingFormat: "Online",
     feeAmount: "",
     feeNote: "",
+    eligibility: "",
+    learningObjectivesText: "",
   });
 
   const [newEmployee, setNewEmployee] = useState({
@@ -826,10 +906,26 @@ export default function AdminDashboard() {
     });
   };
 
+  const uploadProgrammeBrochure = async (programmeId, file) => {
+    const fd = new FormData();
+    fd.append("brochure", file);
+    await apiRequest(`/internships/${programmeId}/brochure`, {
+      method: "POST",
+      body: fd,
+      isFormData: true,
+    });
+  };
+
   const handlePickNewPoster = (file) => {
     const problem = validatePosterFile(file);
     if (problem) return alert(problem);
     setNewProgrammePoster(file);
+  };
+
+  const handlePickNewBrochure = (file) => {
+    const problem = validateBrochureFile(file);
+    if (problem) return alert(problem);
+    setNewProgrammeBrochure(file);
   };
 
   const handlePickEditPoster = (file) => {
@@ -838,6 +934,19 @@ export default function AdminDashboard() {
     setEditProgrammePoster(file);
     setRemoveEditPoster(false);
   };
+
+  const handlePickEditBrochure = (file) => {
+    const problem = validateBrochureFile(file);
+    if (problem) return alert(problem);
+    setEditProgrammeBrochure(file);
+    setRemoveEditBrochure(false);
+  };
+
+  const parseObjectives = (text) =>
+    text
+      .split("\n")
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2);
 
   const handleCreateProgramme = async (e) => {
     e.preventDefault();
@@ -853,6 +962,10 @@ export default function AdminDashboard() {
           duration: newProgramme.duration,
           trainingFormat: newProgramme.trainingFormat,
           assignedMentor: newProgramme.assignedMentor || null,
+          eligibility: newProgramme.eligibility.trim(),
+          learningObjectives: parseObjectives(
+            newProgramme.learningObjectivesText,
+          ),
           programmeFee: {
             amount: newProgramme.feeAmount
               ? Number(newProgramme.feeAmount)
@@ -862,13 +975,13 @@ export default function AdminDashboard() {
           },
         },
       });
-      let posterFailed = false;
+      let uploadFailed = false;
       const createdId = created?.data?.internship?._id;
       if (newProgrammePoster && createdId) {
         try {
           await uploadProgrammePoster(createdId, newProgrammePoster);
         } catch (posterErr) {
-          posterFailed = true;
+          uploadFailed = true;
           alert(
             `Programme created, but the poster upload failed: ${
               posterErr.userMessage || "please try again from Edit."
@@ -876,7 +989,20 @@ export default function AdminDashboard() {
           );
         }
       }
+      if (newProgrammeBrochure && createdId) {
+        try {
+          await uploadProgrammeBrochure(createdId, newProgrammeBrochure);
+        } catch (brochureErr) {
+          uploadFailed = true;
+          alert(
+            `Programme created, but the brochure upload failed: ${
+              brochureErr.userMessage || "please try again from Edit."
+            }`,
+          );
+        }
+      }
       setNewProgrammePoster(null);
+      setNewProgrammeBrochure(null);
       setNewProgramme({
         title: "",
         domain: "",
@@ -886,10 +1012,12 @@ export default function AdminDashboard() {
         assignedMentor: "",
         feeAmount: "",
         feeNote: "Fee details will be shared before enrollment",
+        eligibility: "",
+        learningObjectivesText: "",
       });
       flash(
-        posterFailed
-          ? "Internship programme created (poster pending)."
+        uploadFailed
+          ? "Internship programme created (file upload pending)."
           : "Internship programme created.",
       );
       loadTabData();
@@ -916,6 +1044,8 @@ export default function AdminDashboard() {
     setEditProgramme(prog);
     setEditProgrammePoster(null);
     setRemoveEditPoster(false);
+    setEditProgrammeBrochure(null);
+    setRemoveEditBrochure(false);
     setEditProgrammeForm({
       title: prog.title || "",
       domain: prog.domain || "",
@@ -924,6 +1054,8 @@ export default function AdminDashboard() {
       trainingFormat: prog.trainingFormat || "Online",
       feeAmount: prog.programmeFee?.amount ?? "",
       feeNote: prog.programmeFee?.feeNote || "",
+      eligibility: prog.eligibility || "",
+      learningObjectivesText: (prog.learningObjectives || []).join("\n"),
     });
   };
 
@@ -940,6 +1072,10 @@ export default function AdminDashboard() {
           description: editProgrammeForm.description,
           duration: editProgrammeForm.duration,
           trainingFormat: editProgrammeForm.trainingFormat,
+          eligibility: editProgrammeForm.eligibility.trim(),
+          learningObjectives: parseObjectives(
+            editProgrammeForm.learningObjectivesText,
+          ),
           programmeFee: {
             amount:
               editProgrammeForm.feeAmount !== ""
@@ -950,7 +1086,7 @@ export default function AdminDashboard() {
           },
         },
       });
-      let posterFailed = false;
+      let assetFailed = false;
       try {
         if (editProgrammePoster) {
           await uploadProgrammePoster(editProgramme._id, editProgrammePoster);
@@ -960,19 +1096,40 @@ export default function AdminDashboard() {
           });
         }
       } catch (posterErr) {
-        posterFailed = true;
+        assetFailed = true;
         alert(
           `Details saved, but the poster change failed: ${
             posterErr.userMessage || "please try again."
           }`,
         );
       }
+      try {
+        if (editProgrammeBrochure) {
+          await uploadProgrammeBrochure(
+            editProgramme._id,
+            editProgrammeBrochure,
+          );
+        } else if (removeEditBrochure && editProgramme.brochureUrl) {
+          await apiRequest(`/internships/${editProgramme._id}/brochure`, {
+            method: "DELETE",
+          });
+        }
+      } catch (brochureErr) {
+        assetFailed = true;
+        alert(
+          `Details saved, but the brochure change failed: ${
+            brochureErr.userMessage || "please try again."
+          }`,
+        );
+      }
       setEditProgramme(null);
       setEditProgrammePoster(null);
       setRemoveEditPoster(false);
+      setEditProgrammeBrochure(null);
+      setRemoveEditBrochure(false);
       flash(
-        posterFailed
-          ? "Programme details updated (poster unchanged)."
+        assetFailed
+          ? "Programme details updated (some files unchanged)."
           : "Internship programme updated.",
       );
       loadTabData();
@@ -1933,6 +2090,21 @@ export default function AdminDashboard() {
                 </div>
                 <div>
                   <label className="text-xs text-white/75">
+                    Fee Note / Offer Message
+                  </label>
+                  <input
+                    value={newProgramme.feeNote}
+                    onChange={(e) =>
+                      setNewProgramme((p) => ({
+                        ...p,
+                        feeNote: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-white/75">
                     Assign Programme Mentor (Auto-assigned to enrolled students)
                   </label>
                   <select
@@ -1968,11 +2140,51 @@ export default function AdminDashboard() {
                     className={inputCls}
                   />
                 </div>
+                <div>
+                  <label className="text-xs text-white/75">
+                    Eligibility (optional)
+                  </label>
+                  <input
+                    placeholder="e.g., B.Tech / BCA / MCA students & freshers"
+                    value={newProgramme.eligibility}
+                    onChange={(e) =>
+                      setNewProgramme((p) => ({
+                        ...p,
+                        eligibility: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-white/75">
+                    Learning Objectives / Syllabus Highlights (one per line)
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Build REST APIs with Node.js & Express&#10;Deploy production React apps&#10;Work with MongoDB schemas"
+                    value={newProgramme.learningObjectivesText}
+                    onChange={(e) =>
+                      setNewProgramme((p) => ({
+                        ...p,
+                        learningObjectivesText: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  />
+                </div>
                 <PosterPicker
                   file={newProgrammePoster}
                   existingUrl=""
                   onPick={handlePickNewPoster}
                   onClear={() => setNewProgrammePoster(null)}
+                />
+                <BrochurePicker
+                  file={newProgrammeBrochure}
+                  hasExisting={false}
+                  existingName=""
+                  onPick={handlePickNewBrochure}
+                  onClear={() => setNewProgrammeBrochure(null)}
                 />
                 <button
                   type="submit"
@@ -2010,6 +2222,12 @@ export default function AdminDashboard() {
                           {prog.programmeFee?.amount != null
                             ? `${prog.programmeFee.currency} ${prog.programmeFee.amount}`
                             : prog.programmeFee?.feeNote}
+                        </p>
+                        <p className="mt-1 text-[11px] text-white/45">
+                          Brochure:{" "}
+                          {prog.brochureUrl
+                            ? prog.brochureOriginalName || "Custom PDF uploaded"
+                            : "Auto-generated PDF"}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -2973,7 +3191,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* Edit Internship Programme Modal */}
+      {/* Edit Job Opening Modal */}
       {editOpening && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
@@ -3098,6 +3316,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {/* Edit Task Modal */}
       {editTaskGroup && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
           <div
@@ -3196,6 +3415,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {/* Edit Internship Programme Modal */}
       {editProgramme && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
@@ -3314,6 +3534,39 @@ export default function AdminDashboard() {
               />
             </div>
 
+            <div>
+              <label className="text-xs text-white/75">
+                Eligibility (optional)
+              </label>
+              <input
+                value={editProgrammeForm.eligibility}
+                onChange={(e) =>
+                  setEditProgrammeForm((p) => ({
+                    ...p,
+                    eligibility: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs text-white/75">
+                Learning Objectives / Syllabus Highlights (one per line)
+              </label>
+              <textarea
+                rows={3}
+                value={editProgrammeForm.learningObjectivesText}
+                onChange={(e) =>
+                  setEditProgrammeForm((p) => ({
+                    ...p,
+                    learningObjectivesText: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              />
+            </div>
+
             <PosterPicker
               file={editProgrammePoster}
               existingUrl={
@@ -3322,6 +3575,15 @@ export default function AdminDashboard() {
               onPick={handlePickEditPoster}
               onClear={() => setEditProgrammePoster(null)}
               onRemoveExisting={() => setRemoveEditPoster(true)}
+            />
+
+            <BrochurePicker
+              file={editProgrammeBrochure}
+              hasExisting={!removeEditBrochure && Boolean(editProgramme.brochureUrl)}
+              existingName={editProgramme.brochureOriginalName}
+              onPick={handlePickEditBrochure}
+              onClear={() => setEditProgrammeBrochure(null)}
+              onRemoveExisting={() => setRemoveEditBrochure(true)}
             />
 
             <div>

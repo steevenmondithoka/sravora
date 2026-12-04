@@ -11,7 +11,12 @@ import { recordAudit } from "../services/auditService.js";
 import {
   uploadBufferToCloudinary,
   deleteFromCloudinary,
+  getSignedDocumentUrl,
 } from "../services/uploadService.js";
+import { generateInternshipBrochurePdfBuffer } from "../services/brochureService.js";
+
+const PUBLIC_INTERNSHIP_FIELDS =
+  "title domain description duration programmeFee trainingFormat eligibility learningObjectives posterUrl brochureUrl brochureOriginalName";
 
 async function validateMentorIfProvided(mentorId) {
   if (!mentorId) return null;
@@ -27,15 +32,87 @@ async function validateMentorIfProvided(mentorId) {
 
 export const listPublicInternships = asyncHandler(async (_req, res) => {
   const internships = await Internship.find({ isActive: true })
-    .select(
-      "title domain description duration programmeFee trainingFormat eligibility learningObjectives posterUrl",
-    )
+    .select(PUBLIC_INTERNSHIP_FIELDS)
     .sort({ createdAt: -1 });
 
   return sendSuccess(res, 200, "Active internship programmes fetched", {
     internships,
   });
 });
+
+export const getPublicInternshipById = asyncHandler(async (req, res) => {
+  const internship = await Internship.findOne({
+    _id: req.params.id,
+    isActive: true,
+  }).select(PUBLIC_INTERNSHIP_FIELDS);
+
+  if (!internship) {
+    throw new ApiError(404, "Internship programme not found.");
+  }
+
+  return sendSuccess(res, 200, "Internship programme fetched", {
+    internship,
+  });
+});
+
+export const downloadPublicInternshipBrochure = asyncHandler(
+  async (req, res) => {
+    const internship = await Internship.findOne({
+      _id: req.params.id,
+      isActive: true,
+    })
+      .select("+brochurePublicId")
+      .lean();
+
+    if (!internship) {
+      throw new ApiError(404, "Internship programme not found.");
+    }
+
+    const safeBase = String(internship.title || "Internship")
+      .replace(/[^a-zA-Z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    const fallbackName = `SRAVORA-${safeBase}-Brochure.pdf`;
+
+    if (internship.brochurePublicId) {
+      const signedUrl = getSignedDocumentUrl(internship.brochurePublicId, {
+        resourceType: "raw",
+        type: "authenticated",
+        expiresInSeconds: 120,
+        attachment: false,
+        extension: "pdf",
+      });
+
+      if (signedUrl) {
+        const upstream = await fetch(signedUrl);
+        if (upstream.ok) {
+          const buffer = Buffer.from(await upstream.arrayBuffer());
+          const safeName = (
+            internship.brochureOriginalName || fallbackName
+          ).replace(/["\r\n]/g, "");
+
+          res.setHeader("Content-Type", "application/pdf");
+          res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="${safeName}"`,
+          );
+          res.setHeader("Cache-Control", "no-store");
+          return res.send(buffer);
+        }
+      }
+    }
+
+    const generatedBuffer =
+      await generateInternshipBrochurePdfBuffer(internship);
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${fallbackName}"`,
+    );
+    res.setHeader("Cache-Control", "no-store");
+    return res.send(generatedBuffer);
+  },
+);
 
 export const createInternship = asyncHandler(async (req, res) => {
   const mentorId = await validateMentorIfProvided(req.body.assignedMentor);
@@ -67,7 +144,7 @@ export const createInternship = asyncHandler(async (req, res) => {
 
 export const deleteInternship = asyncHandler(async (req, res) => {
   const internship = await Internship.findByIdAndDelete(req.params.id).select(
-    "+posterPublicId",
+    "+posterPublicId +brochurePublicId",
   );
   if (!internship) {
     throw new ApiError(404, "Internship programme not found.");
@@ -75,6 +152,13 @@ export const deleteInternship = asyncHandler(async (req, res) => {
 
   if (internship.posterPublicId) {
     await deleteFromCloudinary(internship.posterPublicId, "image", "upload");
+  }
+  if (internship.brochurePublicId) {
+    await deleteFromCloudinary(
+      internship.brochurePublicId,
+      "raw",
+      "authenticated",
+    );
   }
 
   const StudentProfile = mongoose.models.StudentProfile;
@@ -149,7 +233,6 @@ export const listInternships = asyncHandler(async (req, res) => {
     Internship.countDocuments(filter),
   ]);
 
-  // Attach enrolled student counts per internship programme
   const StudentProfile = mongoose.models.StudentProfile;
   let countMap = new Map();
   if (StudentProfile && internships.length > 0) {
@@ -205,7 +288,6 @@ export const updateInternship = asyncHandler(async (req, res) => {
     throw new ApiError(404, "Internship programme not found.");
   }
 
-  // Sync mentor to all enrolled students & progress records in this programme
   if ("assignedMentor" in req.body) {
     const StudentProfile = mongoose.models.StudentProfile;
     const InternshipProgress = mongoose.models.InternshipProgress;
@@ -313,4 +395,83 @@ export const removeInternshipPoster = asyncHandler(async (req, res) => {
 
   await internship.populate("assignedMentor", "fullName email role");
   return sendSuccess(res, 200, "Internship poster removed", { internship });
+});
+
+export const uploadInternshipBrochure = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    throw new ApiError(400, "Please select a PDF brochure file.");
+  }
+
+  const internship = await Internship.findById(req.params.id).select(
+    "+brochurePublicId",
+  );
+  if (!internship) {
+    throw new ApiError(404, "Internship programme not found.");
+  }
+
+  const uploaded = await uploadBufferToCloudinary(req.file.buffer, {
+    folder: "sravora/internship-brochures",
+    resourceType: "raw",
+    accessType: "authenticated",
+    publicIdPrefix: `brochure-${String(internship._id).slice(-6)}`,
+    extension: ".pdf",
+  });
+
+  const previousPublicId = internship.brochurePublicId;
+  internship.brochureUrl = uploaded.url;
+  internship.brochurePublicId = uploaded.publicId;
+  internship.brochureOriginalName = req.file.originalname || "brochure.pdf";
+  internship.updatedBy = req.user._id;
+  await internship.save();
+
+  if (previousPublicId && previousPublicId !== uploaded.publicId) {
+    await deleteFromCloudinary(previousPublicId, "raw", "authenticated");
+  }
+
+  await recordAudit({
+    actor: req.user,
+    action: "INTERNSHIP_BROCHURE_UPDATED",
+    targetType: "Internship",
+    targetId: internship._id,
+    details: { title: internship.title },
+    req,
+  });
+
+  await internship.populate("assignedMentor", "fullName email role");
+  return sendSuccess(res, 200, "Internship brochure uploaded", { internship });
+});
+
+export const removeInternshipBrochure = asyncHandler(async (req, res) => {
+  const internship = await Internship.findById(req.params.id).select(
+    "+brochurePublicId",
+  );
+  if (!internship) {
+    throw new ApiError(404, "Internship programme not found.");
+  }
+
+  if (internship.brochurePublicId) {
+    await deleteFromCloudinary(
+      internship.brochurePublicId,
+      "raw",
+      "authenticated",
+    );
+  }
+
+  internship.brochureUrl = "";
+  internship.brochurePublicId = "";
+  internship.brochureOriginalName = "";
+  internship.updatedBy = req.user._id;
+  await internship.save();
+
+  await recordAudit({
+    actor: req.user,
+    action: "INTERNSHIP_BROCHURE_REMOVED",
+    targetType: "Internship",
+    targetId: internship._id,
+    details: { title: internship.title },
+    req,
+  });
+
+  await internship.populate("assignedMentor", "fullName email role");
+  return sendSuccess(res, 200, "Internship brochure removed", { internship });
 });

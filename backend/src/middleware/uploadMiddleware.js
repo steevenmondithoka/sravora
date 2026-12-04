@@ -79,6 +79,13 @@ export const posterUpload = createUploader({
   label: "internship poster",
 });
 
+export const brochureUpload = createUploader({
+  allowedMimes: PDF_MIMES,
+  allowedExts: PDF_EXTS,
+  maxSizeBytes: 10 * 1024 * 1024,
+  label: "internship brochure PDF",
+});
+
 export const applicationFilesUpload = multer({
   storage: multer.memoryStorage(),
   limits: {

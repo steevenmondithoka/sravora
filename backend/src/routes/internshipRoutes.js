@@ -3,7 +3,10 @@ import { ADMIN_PERMISSIONS } from "../constants/roles.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
 import { validateRequest } from "../middleware/validateRequest.js";
-import { posterUpload } from "../middleware/uploadMiddleware.js";
+import {
+  posterUpload,
+  brochureUpload,
+} from "../middleware/uploadMiddleware.js";
 import { objectIdParamSchema } from "../validators/superAdminValidators.js";
 import {
   createInternshipSchema,
@@ -11,6 +14,8 @@ import {
 } from "../validators/internshipValidators.js";
 import {
   listPublicInternships,
+  getPublicInternshipById,
+  downloadPublicInternshipBrochure,
   createInternship,
   listInternships,
   getInternshipById,
@@ -18,11 +23,23 @@ import {
   deleteInternship,
   uploadInternshipPoster,
   removeInternshipPoster,
+  uploadInternshipBrochure,
+  removeInternshipBrochure,
 } from "../controllers/internshipController.js";
 
 const router = Router();
 
 router.get("/public", listPublicInternships);
+router.get(
+  "/public/:id",
+  validateRequest({ params: objectIdParamSchema }),
+  getPublicInternshipById,
+);
+router.get(
+  "/public/:id/brochure",
+  validateRequest({ params: objectIdParamSchema }),
+  downloadPublicInternshipBrochure,
+);
 
 router.use(
   authenticate,
@@ -58,6 +75,17 @@ router.delete(
   "/:id/poster",
   validateRequest({ params: objectIdParamSchema }),
   removeInternshipPoster,
+);
+router.post(
+  "/:id/brochure",
+  validateRequest({ params: objectIdParamSchema }),
+  brochureUpload.single("brochure"),
+  uploadInternshipBrochure,
+);
+router.delete(
+  "/:id/brochure",
+  validateRequest({ params: objectIdParamSchema }),
+  removeInternshipBrochure,
 );
 router.delete(
   "/:id",
