@@ -25,6 +25,9 @@ import Reveal from "../components/ui/Reveal.jsx";
 import FormShell from "../components/forms/FormShell.jsx";
 import Button from "../components/ui/Button.jsx";
 import InternshipSection from "../components/sections/InternshipSection.jsx";
+import PhotoMosaic from "../components/sections/PhotoMosaic.jsx";
+import Accordion from "../components/ui/Accordion.jsx";
+import { lifeGallery, careerFaqs } from "../data/careerLife.js";
 import { about } from "../data/company.js";
 import { apiRequest } from "../services/apiClient.js";
 
@@ -69,6 +72,15 @@ const hiringSteps = [
     "Decision",
     "You hear back about the outcome of your application.",
   ],
+];
+
+const jumpLinks = [
+  ["full-time-roles", "Open roles"],
+  ["culture", "Culture"],
+  ["hiring-process", "Hiring"],
+  ["life", "Life here"],
+  ["internships", "Internships"],
+  ["faq", "FAQ"],
 ];
 
 const studentPerks = [
@@ -197,6 +209,25 @@ export default function Careers() {
     selectedRole === "general" ? "General Full-Time Role" : selectedRole;
 
   const values = about?.values || [];
+
+  const [activeSection, setActiveSection] = useState("");
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return undefined;
+    const els = jumpLinks
+      .map(([id]) => document.getElementById(id))
+      .filter(Boolean);
+    if (els.length === 0) return undefined;
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) setActiveSection(e.target.id);
+        });
+      },
+      { rootMargin: "-40% 0px -55% 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [values.length, loadingOpenings]);
 
   return (
     <div className="bg-[#05070C] text-white">
@@ -357,6 +388,33 @@ export default function Careers() {
         </div>
       </section>
 
+      {/* ───────── In-page navigation ───────── */}
+      <div className="sticky top-16 z-30 border-b border-white/10 bg-[#05070C]/85 backdrop-blur-xl sm:top-[72px]">
+        <nav
+          aria-label="On this page"
+          className="container-x flex gap-1.5 overflow-x-auto py-2.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {jumpLinks.map(([id, label]) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection(id);
+              }}
+              aria-current={activeSection === id ? "true" : undefined}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                activeSection === id
+                  ? "bg-electric text-white shadow-glow"
+                  : "text-white/60 hover:bg-white/[0.06] hover:text-white"
+              }`}
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+      </div>
+
       {/* ───────── Two paths ───────── */}
       <section className="border-b border-white/10 bg-[#05070C] py-14 sm:py-20">
         <div className="container-x">
@@ -456,7 +514,7 @@ export default function Careers() {
       {/* ───────── Open roles: list + detail ───────── */}
       <section
         id="full-time-roles"
-        className="scroll-mt-20 border-b border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18] py-14 sm:py-20"
+        className="scroll-mt-32 border-b border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18] py-14 sm:py-20"
       >
         <div className="container-x">
           <Reveal>
@@ -665,7 +723,10 @@ export default function Careers() {
 
       {/* ───────── How we work (bento) ───────── */}
       {values.length > 0 && (
-        <section className="border-b border-white/10 bg-[#05070C] py-14 sm:py-20">
+        <section
+          id="culture"
+          className="scroll-mt-32 border-b border-white/10 bg-[#05070C] py-14 sm:py-20"
+        >
           <div className="container-x">
             <Reveal className="max-w-2xl">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
@@ -708,7 +769,10 @@ export default function Careers() {
       )}
 
       {/* ───────── Hiring process ───────── */}
-      <section className="border-b border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18] py-14 sm:py-20">
+      <section
+        id="hiring-process"
+        className="scroll-mt-32 border-b border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18] py-14 sm:py-20"
+      >
         <div className="container-x">
           <Reveal className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
@@ -740,7 +804,46 @@ export default function Careers() {
         </div>
       </section>
 
+      {/* ───────── Life at SRAVORA ───────── */}
+      <section
+        id="life"
+        className="scroll-mt-32 border-b border-white/10 bg-[#05070C] py-14 sm:py-20"
+      >
+        <div className="container-x">
+          <PhotoMosaic
+            eyebrow="Life at SRAVORA"
+            title="A look at how we work together"
+            text="Small team, clear ownership and a lot of learning from each other."
+            items={lifeGallery}
+          />
+        </div>
+      </section>
+
       <InternshipSection />
+
+      {/* ───────── FAQ ───────── */}
+      <section
+        id="faq"
+        className="scroll-mt-32 border-t border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18] py-14 sm:py-20"
+      >
+        <div className="container-x grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+          <Reveal className="lg:sticky lg:top-40 lg:self-start">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+              FAQ
+            </p>
+            <h2 className="mt-2 text-3xl font-extrabold text-white sm:text-4xl">
+              Questions, answered
+            </h2>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/65 sm:text-base">
+              Quick answers about applying, the hiring process and the
+              internship programme.
+            </p>
+          </Reveal>
+          <Reveal delay={0.08}>
+            <Accordion items={careerFaqs} />
+          </Reveal>
+        </div>
+      </section>
 
       {/* ───────── Closing CTA ───────── */}
       <section className="bg-[#05070C] py-14 sm:py-20">

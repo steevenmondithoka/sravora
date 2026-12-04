@@ -34,6 +34,8 @@ import * as internshipData from "../../data/internships.js";
 import { apiRequest } from "../../services/apiClient.js";
 import Reveal from "../ui/Reveal.jsx";
 import Button from "../ui/Button.jsx";
+import PhotoMosaic, { ProgrammeRhythm } from "./PhotoMosaic.jsx";
+import { internshipGallery } from "../../data/careerLife.js";
 
 function CountUp({ value }) {
   const ref = useRef(null);
@@ -470,7 +472,7 @@ export default function InternshipSection() {
   return (
     <section
       id="internships"
-      className="section relative scroll-mt-20 overflow-hidden border-t border-white/10 bg-gradient-to-b from-[#05070C] via-[#090E1B] to-[#05070C]"
+      className="section relative scroll-mt-32 overflow-hidden border-t border-white/10 bg-gradient-to-b from-[#05070C] via-[#090E1B] to-[#05070C]"
     >
       <div
         aria-hidden="true"
@@ -575,6 +577,16 @@ export default function InternshipSection() {
             </ol>
           </div>
         </Reveal>
+
+        <div className="mt-14">
+          <PhotoMosaic
+            eyebrow="Inside the programme"
+            title="Where students learn by building"
+            text="A hands-on environment with mentors, teammates and real project work."
+            items={internshipGallery}
+          />
+          <ProgrammeRhythm />
+        </div>
 
         {uniqueDomains.size > 0 && (
           <div className="marquee mt-10" aria-hidden="true">
