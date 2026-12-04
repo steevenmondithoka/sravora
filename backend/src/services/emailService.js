@@ -74,20 +74,23 @@ function formatDate(value) {
 // ==========================================
 
 const C = {
-  page: "#EEF2F7",
+  page: "#E9EEF6",
   card: "#FFFFFF",
-  panel: "#F8FAFC",
-  border: "#E2E8F0",
+  panel: "#F6F8FC",
+  border: "#E3E8F1",
   borderStrong: "#CBD5E1",
-  heading: "#0F172A",
-  text: "#334155",
+  heading: "#0B1226",
+  text: "#2F3B52",
   muted: "#64748B",
   faint: "#94A3B8",
   white: "#FFFFFF",
   navy: "#0A1230",
+  navyDeep: "#060B1F",
   navyMid: "#16256B",
   electric: "#526BFF",
   cyan: "#00AFC4",
+  aqua: "#7FEBFA",
+  tint: "#EEF2FF",
   link: "#2563EB",
 };
 
@@ -97,10 +100,34 @@ const MONO = "'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace";
 export const EMAIL_LINK_COLOR = C.link;
 
 const NOTICE_TONES = {
-  info: { bar: "#526BFF", bg: "#EEF2FF", text: "#3730A3" },
-  success: { bar: "#10B981", bg: "#ECFDF5", text: "#065F46" },
-  warning: { bar: "#F59E0B", bg: "#FFFBEB", text: "#92400E" },
-  danger: { bar: "#F43F5E", bg: "#FFF1F2", text: "#9F1239" },
+  info: {
+    bar: "#526BFF",
+    bg: "#EEF2FF",
+    border: "#C7D2FE",
+    text: "#3730A3",
+    icon: "i",
+  },
+  success: {
+    bar: "#10B981",
+    bg: "#ECFDF5",
+    border: "#A7F3D0",
+    text: "#065F46",
+    icon: "&#10003;",
+  },
+  warning: {
+    bar: "#F59E0B",
+    bg: "#FFFBEB",
+    border: "#FDE68A",
+    text: "#92400E",
+    icon: "!",
+  },
+  danger: {
+    bar: "#F43F5E",
+    bg: "#FFF1F2",
+    border: "#FECDD3",
+    text: "#9F1239",
+    icon: "&times;",
+  },
 };
 
 // Badges sit on the dark banner
@@ -181,23 +208,33 @@ function greeting(name, photoUrl = "") {
     ? `<img src="${photo}" width="52" height="52" alt="${safe}" style="display:block;width:52px;height:52px;border:0;border-radius:50%;" />`
     : escapeHtml(getInitials(name));
   return `
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 26px;">
       <tr>
-        <td width="56" height="56" align="center" valign="middle" bgcolor="${C.electric}" style="width:56px;height:56px;border-radius:50%;background:${C.electric};background-image:linear-gradient(135deg,${C.electric},${C.cyan});border:2px solid ${C.borderStrong};overflow:hidden;font-family:${FONT};font-size:18px;font-weight:800;color:${C.white};">${inner}</td>
-        <td valign="middle" style="padding-left:14px;font-family:${FONT};font-size:17px;font-weight:600;line-height:1.4;color:${C.heading};">Dear ${safe},</td>
+        <td width="56" height="56" align="center" valign="middle" bgcolor="${C.electric}" style="width:56px;height:56px;border-radius:50%;background:${C.electric};background-image:linear-gradient(135deg,${C.electric},${C.cyan});border:3px solid ${C.tint};overflow:hidden;font-family:${FONT};font-size:18px;font-weight:800;color:${C.white};">${inner}</td>
+        <td valign="middle" style="padding-left:16px;font-family:${FONT};line-height:1.35;">
+          <span style="display:block;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:${C.faint};">Hello</span>
+          <span style="display:block;font-size:20px;font-weight:700;letter-spacing:-0.2px;color:${C.heading};">${safe}</span>
+        </td>
       </tr>
     </table>`;
 }
 
 /** `href` must already be HTML-escaped by the caller. */
 export function emailButton(href, label, { tone = "electric" } = {}) {
-  const bg = tone === "cyan" ? C.cyan : C.electric;
-  const fg = tone === "cyan" ? C.navy : C.white;
+  const isCyan = tone === "cyan";
+  const bg = isCyan ? C.cyan : C.electric;
+  const grad = isCyan
+    ? `linear-gradient(135deg,${C.cyan},#22D3E6)`
+    : `linear-gradient(135deg,${C.electric},#3A52EE)`;
+  const fg = isCyan ? C.navy : C.white;
+  const shadow = isCyan
+    ? "0 10px 24px rgba(0,175,196,0.35)"
+    : "0 10px 24px rgba(82,107,255,0.40)";
   return `
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:30px 0;">
       <tr>
-        <td align="center" bgcolor="${bg}" style="border-radius:8px;">
-          <a href="${href}" target="_blank" style="display:inline-block;padding:14px 32px;font-family:${FONT};font-size:15px;font-weight:700;color:${fg};text-decoration:none;border-radius:8px;">${label}</a>
+        <td align="center" bgcolor="${bg}" style="border-radius:12px;background:${bg};background-image:${grad};box-shadow:${shadow};">
+          <a href="${href}" target="_blank" style="display:inline-block;padding:16px 38px;font-family:${FONT};font-size:15px;font-weight:700;letter-spacing:0.2px;color:${fg};text-decoration:none;border-radius:12px;">${label}&nbsp;&nbsp;&rarr;</a>
         </td>
       </tr>
     </table>`;
@@ -212,17 +249,18 @@ export function emailDetails(title, rows, { accent = C.electric } = {}) {
     .map(
       ([label, value], i) => `
         <tr>
-          <td valign="top" width="38%" style="padding:11px 12px 11px 0;${i < visible.length - 1 ? `border-bottom:1px solid ${C.border};` : ""}font-family:${FONT};font-size:13px;color:${C.muted};">${label}</td>
-          <td valign="top" style="padding:11px 0;${i < visible.length - 1 ? `border-bottom:1px solid ${C.border};` : ""}font-family:${FONT};font-size:14px;font-weight:600;color:${C.heading};word-break:break-word;">${value}</td>
+          <td valign="top" width="38%" style="padding:12px 14px 12px 0;${i < visible.length - 1 ? `border-bottom:1px solid ${C.border};` : ""}font-family:${FONT};font-size:13px;color:${C.muted};">${label}</td>
+          <td valign="top" style="padding:12px 0;${i < visible.length - 1 ? `border-bottom:1px solid ${C.border};` : ""}font-family:${FONT};font-size:14px;font-weight:600;color:${C.heading};word-break:break-word;">${value}</td>
         </tr>`,
     )
     .join("");
 
   return `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.panel}" style="margin:22px 0;background:${C.panel};border:1px solid ${C.border};border-radius:10px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0;">
       <tr>
-        <td style="padding:18px 20px;">
-          ${title ? `<p style="margin:0 0 6px;font-family:${FONT};font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${accent};">${title}</p>` : ""}
+        <td width="4" bgcolor="${accent}" style="width:4px;background:${accent};border-radius:4px 0 0 4px;font-size:0;line-height:0;">&nbsp;</td>
+        <td bgcolor="${C.panel}" style="padding:20px 24px;background:${C.panel};border:1px solid ${C.border};border-left:0;border-radius:0 12px 12px 0;">
+          ${title ? `<p style="margin:0 0 6px;font-family:${FONT};font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:${accent};">${title}</p>` : ""}
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${body}</table>
         </td>
       </tr>
@@ -232,10 +270,18 @@ export function emailDetails(title, rows, { accent = C.electric } = {}) {
 export function emailNotice(html, tone = "info") {
   const t = NOTICE_TONES[tone] || NOTICE_TONES.info;
   return `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
       <tr>
-        <td width="4" bgcolor="${t.bar}" style="width:4px;border-radius:4px 0 0 4px;font-size:0;line-height:0;">&nbsp;</td>
-        <td bgcolor="${t.bg}" style="padding:14px 16px;background:${t.bg};border-radius:0 8px 8px 0;font-family:${FONT};font-size:13px;line-height:1.65;color:${t.text};">${html}</td>
+        <td bgcolor="${t.bg}" style="padding:16px 18px;background:${t.bg};border:1px solid ${t.border};border-radius:12px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td width="22" valign="top" style="width:22px;padding-top:1px;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="22" height="22" align="center" valign="middle" bgcolor="${t.bar}" style="width:22px;height:22px;border-radius:50%;background:${t.bar};font-family:${FONT};font-size:12px;line-height:22px;font-weight:800;color:#FFFFFF;">${t.icon}</td></tr></table>
+              </td>
+              <td valign="top" style="padding-left:12px;font-family:${FONT};font-size:13px;line-height:1.7;color:${t.text};">${html}</td>
+            </tr>
+          </table>
+        </td>
       </tr>
     </table>`;
 }
@@ -243,33 +289,46 @@ export function emailNotice(html, tone = "info") {
 /** For user-written text (already escaped). Keeps line breaks. */
 export function emailMessageBox(safeText) {
   return `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.panel}" style="margin:12px 0 20px;background:${C.panel};border:1px solid ${C.border};border-radius:10px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:14px 0 24px;">
       <tr>
-        <td style="padding:16px 18px;font-family:${FONT};font-size:14px;line-height:1.7;color:${C.text};white-space:pre-line;">${safeText}</td>
+        <td width="4" bgcolor="${C.electric}" style="width:4px;background:${C.electric};border-radius:4px 0 0 4px;font-size:0;line-height:0;">&nbsp;</td>
+        <td bgcolor="${C.panel}" style="padding:18px 22px;background:${C.panel};border:1px solid ${C.border};border-left:0;border-radius:0 12px 12px 0;font-family:${FONT};font-size:14px;line-height:1.75;color:${C.text};white-space:pre-line;">${safeText}</td>
       </tr>
     </table>`;
 }
 
 function otpBox(safeOtp) {
+  const raw = String(safeOtp ?? "");
+  const digits = /^[A-Za-z0-9]{3,12}$/.test(raw) ? raw.split("") : null;
+  const cells = digits
+    ? digits
+        .map(
+          (d, i) =>
+            `<td class="otp-cell" width="46" height="58" align="center" valign="middle" bgcolor="${C.white}" style="width:46px;height:58px;background:${C.white};border:1px solid ${C.borderStrong};border-bottom:3px solid ${C.electric};border-radius:10px;font-family:${MONO};font-size:28px;font-weight:800;color:${C.navyMid};">${d}</td>${i < digits.length - 1 ? '<td width="8" style="width:8px;font-size:0;line-height:0;">&nbsp;</td>' : ""}`,
+        )
+        .join("")
+    : `<td style="font-family:${MONO};font-size:34px;font-weight:800;letter-spacing:10px;color:${C.navyMid};">${raw}</td>`;
   return `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0;">
       <tr>
-        <td align="center" bgcolor="${C.panel}" style="padding:24px 12px;background:${C.panel};border:1px dashed ${C.borderStrong};border-radius:12px;">
-          <p style="margin:0 0 10px;font-family:${FONT};font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${C.muted};">Your one-time code</p>
-          <span style="display:inline-block;font-family:${MONO};font-size:36px;font-weight:800;letter-spacing:10px;color:${C.navyMid};">${safeOtp}</span>
+        <td align="center" bgcolor="${C.panel}" style="padding:28px 12px 26px;background:${C.panel};background-image:linear-gradient(180deg,${C.tint} 0%,${C.panel} 100%);border:1px solid ${C.border};border-radius:16px;">
+          <p style="margin:0 0 16px;font-family:${FONT};font-size:11px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;color:${C.muted};">Your one-time code</p>
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr>${cells}</tr></table>
+          <p style="margin:16px 0 0;font-family:${FONT};font-size:12px;color:${C.faint};">Enter this code to continue. Never share it with anyone.</p>
         </td>
       </tr>
     </table>`;
 }
 
 function linkFallback(safeUrl) {
-  return `<p style="margin:0 0 16px;font-family:${FONT};font-size:12px;line-height:1.6;color:${C.muted};word-break:break-all;">Button not working? Copy and paste this link into your browser:<br/><a href="${safeUrl}" style="color:${C.link};text-decoration:underline;">${safeUrl}</a></p>`;
+  return `<p style="margin:0 0 16px;font-family:${FONT};font-size:12px;line-height:1.7;color:${C.muted};word-break:break-all;">Button not working? Copy and paste this link into your browser:<br/><a href="${safeUrl}" style="color:${C.link};text-decoration:underline;">${safeUrl}</a></p>`;
 }
 
 /**
  * Shared email shell. Signature is backwards compatible:
  * wrapTemplate(title, bodyHtml) still works; options are optional.
  * options: { preheader, badge, badgeTone: cyan|electric|success|warning|danger,
+ *            subtitle: "short line under the title",
  *            signature: true|false (default true) }
  */
 function wrapTemplate(title, bodyHtml, options = {}) {
@@ -277,6 +336,7 @@ function wrapTemplate(title, bodyHtml, options = {}) {
     preheader = "",
     badge = "",
     badgeTone = "cyan",
+    subtitle = "",
     signature = true,
   } = options;
   const b = BADGE_TONES[badgeTone] || BADGE_TONES.cyan;
@@ -301,35 +361,60 @@ function wrapTemplate(title, bodyHtml, options = {}) {
 
   const brandHtml = logoUrl
     ? `<a href="${siteUrl}" target="_blank" style="text-decoration:none;">
-         <img src="${logoUrl}" alt="SRAVORA Technologies" height="40" style="display:block;height:40px;width:auto;max-width:240px;border:0;font-family:${FONT};font-size:18px;font-weight:800;color:${C.white};" />
+         <img src="${logoUrl}" alt="SRAVORA Technologies" height="42" style="display:block;height:42px;width:auto;max-width:240px;border:0;font-family:${FONT};font-size:18px;font-weight:800;color:${C.white};" />
        </a>`
     : `<table role="presentation" cellpadding="0" cellspacing="0" border="0">
          <tr>
-           <td align="center" valign="middle" width="38" height="38" bgcolor="${C.electric}" style="width:38px;height:38px;border-radius:10px;background:${C.electric};background-image:linear-gradient(135deg,${C.electric},${C.cyan});font-family:${FONT};font-size:19px;font-weight:800;color:${C.white};">S</td>
-           <td style="padding-left:12px;font-family:${FONT};font-size:18px;font-weight:800;letter-spacing:0.4px;color:${C.white};">SRAVORA <span style="color:#7FEBFA;">Technologies</span></td>
+           <td align="center" valign="middle" width="40" height="40" bgcolor="${C.electric}" style="width:40px;height:40px;border-radius:11px;background:${C.electric};background-image:linear-gradient(135deg,${C.electric},${C.cyan});font-family:${FONT};font-size:20px;font-weight:800;color:${C.white};">S</td>
+           <td style="padding-left:12px;font-family:${FONT};font-size:18px;font-weight:800;letter-spacing:0.4px;color:${C.white};">SRAVORA <span style="color:${C.aqua};">Technologies</span></td>
          </tr>
        </table>`;
 
   const badgeHtml = badge
-    ? `<span style="display:inline-block;padding:5px 12px;border-radius:999px;background:${b.bg};border:1px solid ${b.border};font-family:${FONT};font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${b.text};">${badge}</span>`
+    ? `<span style="display:inline-block;padding:6px 14px;border-radius:999px;background:${b.bg};border:1px solid ${b.border};font-family:${FONT};font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:${b.text};">${badge}</span>`
+    : "";
+
+  const subtitleHtml = subtitle
+    ? `<p style="margin:12px 0 0;font-family:${FONT};font-size:15px;line-height:1.6;color:#B8C4F0;">${escapeHtml(subtitle)}</p>`
     : "";
 
   const pre = preheader
     ? `<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;mso-hide:all;">${escapeHtml(preheader)}${"&#847;&zwnj;&nbsp;".repeat(40)}</div>`
     : "";
 
+  const glow = `radial-gradient(circle at 92% -8%,rgba(82,107,255,0.60) 0%,rgba(82,107,255,0) 55%),radial-gradient(circle at 0% 115%,rgba(0,175,196,0.32) 0%,rgba(0,175,196,0) 52%)`;
   const bannerBg = bannerUrl
-    ? `background:${C.navy};background-image:linear-gradient(rgba(10,18,48,0.72),rgba(10,18,48,0.72)),url('${bannerUrl}');background-size:cover;background-position:center;`
-    : `background:${C.navy};background-image:linear-gradient(135deg,${C.navy} 0%,${C.navyMid} 58%,#2547D0 100%);`;
+    ? `background:${C.navy};background-image:linear-gradient(rgba(10,18,48,0.74),rgba(10,18,48,0.74)),url('${bannerUrl}');background-size:cover;background-position:center;`
+    : `background:${C.navy};background-image:${glow},linear-gradient(135deg,${C.navy} 0%,${C.navyMid} 68%,#2547D0 100%);`;
 
   const signatureHtml = signature
-    ? `<p style="margin:28px 0 0;font-family:${FONT};font-size:15px;line-height:1.7;color:${C.text};">Best regards,<br/><strong style="color:${C.heading};">Team SRAVORA Technologies</strong></p>`
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:34px 0 0;">
+         <tr>
+           <td style="padding-top:22px;border-top:1px solid ${C.border};font-family:${FONT};font-size:15px;line-height:1.7;color:${C.text};">
+             Best regards,<br/>
+             <strong style="color:${C.heading};">Team SRAVORA Technologies</strong><br/>
+             <span style="font-size:12px;letter-spacing:0.4px;color:${C.faint};">Ideas. Engineered. Delivered.</span>
+           </td>
+         </tr>
+       </table>`
     : "";
+
+  const footerLinks = [
+    siteUrl
+      ? `<a href="${siteUrl}" target="_blank" style="color:${C.aqua};text-decoration:none;font-weight:600;">Website</a>`
+      : "",
+    supportEmail
+      ? `<a href="mailto:${supportEmail}" style="color:${C.aqua};text-decoration:none;font-weight:600;">Support</a>`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(`&nbsp;&nbsp;<span style="color:#3B4A86;">|</span>&nbsp;&nbsp;`);
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="color-scheme" content="light" />
   <meta name="supported-color-schemes" content="light" />
@@ -337,36 +422,48 @@ function wrapTemplate(title, bodyHtml, options = {}) {
   <style>
     @media only screen and (max-width:640px) {
       .px { padding-left:22px !important; padding-right:22px !important; }
-      .h1 { font-size:24px !important; }
+      .h1 { font-size:25px !important; }
+      .hide-sm { display:none !important; }
+      .otp-cell { width:38px !important; height:50px !important; font-size:22px !important; }
     }
   </style>
 </head>
-<body style="margin:0;padding:0;background:${C.page};">
+<body style="margin:0;padding:0;background:${C.page};-webkit-text-size-adjust:100%;">
   ${pre}
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.page}" style="background:${C.page};">
     <tr>
-      <td align="center" style="padding:28px 12px;">
+      <td align="center" style="padding:32px 12px 40px;">
         <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px;">
           <tr>
             <td>
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.card}" style="background:${C.card};border:1px solid ${C.border};border-radius:14px;overflow:hidden;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.card}" style="background:${C.card};border:1px solid ${C.border};border-radius:20px;overflow:hidden;box-shadow:0 18px 50px rgba(10,18,48,0.14);">
+
+                <!-- Top accent -->
+                <tr>
+                  <td height="5" bgcolor="${C.electric}" style="height:5px;line-height:5px;font-size:0;background:${C.electric};background-image:linear-gradient(90deg,${C.electric},${C.cyan});">&nbsp;</td>
+                </tr>
 
                 <!-- Banner -->
                 <tr>
-                  <td class="px" bgcolor="${C.navy}" ${bannerUrl ? `background="${bannerUrl}"` : ""} style="padding:30px 36px 34px;${bannerBg}">
-                    ${brandHtml}
-                    <div style="height:26px;line-height:26px;font-size:0;">&nbsp;</div>
+                  <td class="px" bgcolor="${C.navy}" ${bannerUrl ? `background="${bannerUrl}"` : ""} style="padding:32px 40px 42px;${bannerBg}">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td valign="middle">${brandHtml}</td>
+                        <td class="hide-sm" valign="middle" align="right" style="font-family:${FONT};font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:${C.aqua};">Ideas. Engineered. Delivered.</td>
+                      </tr>
+                    </table>
+                    <div style="height:30px;line-height:30px;font-size:0;">&nbsp;</div>
+                    <div style="height:1px;line-height:1px;font-size:0;background:#2A3A8C;">&nbsp;</div>
+                    <div style="height:30px;line-height:30px;font-size:0;">&nbsp;</div>
                     ${badgeHtml}
-                    <h1 class="h1" style="margin:${badge ? "14px" : "0"} 0 0;font-family:${FONT};font-size:28px;line-height:1.25;font-weight:800;color:${C.white};">${title}</h1>
+                    <h1 class="h1" style="margin:${badge ? "16px" : "0"} 0 0;font-family:${FONT};font-size:31px;line-height:1.22;font-weight:800;letter-spacing:-0.4px;color:${C.white};">${title}</h1>
+                    ${subtitleHtml}
                   </td>
-                </tr>
-                <tr>
-                  <td height="4" bgcolor="${C.electric}" style="height:4px;line-height:4px;font-size:0;background:${C.electric};background-image:linear-gradient(90deg,${C.electric},${C.cyan});">&nbsp;</td>
                 </tr>
 
                 <!-- Body -->
                 <tr>
-                  <td class="px" style="padding:32px 36px 36px;font-family:${FONT};font-size:15px;line-height:1.7;color:${C.text};">
+                  <td class="px" style="padding:40px 40px 42px;font-family:${FONT};font-size:15px;line-height:1.75;color:${C.text};">
                     ${bodyHtml}
                     ${signatureHtml}
                   </td>
@@ -374,12 +471,14 @@ function wrapTemplate(title, bodyHtml, options = {}) {
 
                 <!-- Footer -->
                 <tr>
-                  <td class="px" bgcolor="${C.navy}" style="padding:26px 36px;background:${C.navy};font-family:${FONT};font-size:12px;line-height:1.75;color:#CBD5E1;text-align:center;">
-                    <p style="margin:0 0 12px;">SRAVORA Technologies will never ask for your password or one-time code by email, phone or chat. If you receive a suspicious message, please let us know${supportEmail ? ` at <a href="mailto:${supportEmail}" style="color:#7FEBFA;text-decoration:underline;">${supportEmail}</a>` : ""}.</p>
-                    <p style="margin:0 0 12px;">This is an automated message &mdash; if you weren't expecting it, you can safely ignore it.</p>
-                    <p style="margin:0;color:#94A3B8;">
-                      ${siteUrl ? `<a href="${siteUrl}" style="color:#7FEBFA;text-decoration:none;">Visit our website</a> &nbsp;&middot;&nbsp; ` : ""}&copy; ${year} SRAVORA Technologies &middot; Ideas. Engineered. Delivered.
-                    </p>
+                  <td class="px" bgcolor="${C.navyDeep}" style="padding:30px 40px 32px;background:${C.navyDeep};font-family:${FONT};font-size:12px;line-height:1.75;color:#AAB6D3;text-align:center;">
+                    <p style="margin:0 0 4px;font-size:15px;font-weight:800;letter-spacing:0.5px;color:${C.white};">SRAVORA <span style="color:${C.aqua};">Technologies</span></p>
+                    <p style="margin:0 0 16px;font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#7C8BB8;">Ideas. Engineered. Delivered.</p>
+                    ${footerLinks ? `<p style="margin:0 0 18px;font-size:13px;">${footerLinks}</p>` : ""}
+                    <div style="height:1px;line-height:1px;font-size:0;background:#1B2757;margin:0 0 18px;">&nbsp;</div>
+                    <p style="margin:0 0 10px;">SRAVORA Technologies will never ask for your password or one-time code by email, phone or chat.${supportEmail ? ` If something looks suspicious, tell us at <a href="mailto:${supportEmail}" style="color:${C.aqua};text-decoration:underline;">${supportEmail}</a>.` : ""}</p>
+                    <p style="margin:0 0 10px;">This is an automated message &mdash; if you weren't expecting it, you can safely ignore it.</p>
+                    <p style="margin:0;color:#7C8BB8;">&copy; ${year} SRAVORA Technologies. All rights reserved.</p>
                   </td>
                 </tr>
 
