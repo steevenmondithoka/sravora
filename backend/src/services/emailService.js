@@ -201,22 +201,10 @@ export async function resolveAvatarUrl(subject) {
 }
 
 /** Greeting row: round profile photo (or initials) + "Dear <name>,". `name` is raw text. */
-function greeting(name, photoUrl = "") {
+function greeting(name, _photoUrl = "") {
   const safe = escapeHtml(name || "there");
-  const photo = emailAvatarUrl(photoUrl);
-  const inner = photo
-    ? `<img src="${photo}" width="52" height="52" alt="${safe}" style="display:block;width:52px;height:52px;border:0;border-radius:50%;" />`
-    : escapeHtml(getInitials(name));
   return `
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 26px;">
-      <tr>
-        <td width="56" height="56" align="center" valign="middle" bgcolor="${C.electric}" style="width:56px;height:56px;border-radius:50%;background:${C.electric};background-image:linear-gradient(135deg,${C.electric},${C.cyan});border:3px solid ${C.tint};overflow:hidden;font-family:${FONT};font-size:18px;font-weight:800;color:${C.white};">${inner}</td>
-        <td valign="middle" style="padding-left:16px;font-family:${FONT};line-height:1.35;">
-          <span style="display:block;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:${C.faint};">Hello</span>
-          <span style="display:block;font-size:20px;font-weight:700;letter-spacing:-0.2px;color:${C.heading};">${safe}</span>
-        </td>
-      </tr>
-    </table>`;
+    <p style="margin:0 0 20px;font-family:${FONT};font-size:22px;line-height:1.35;font-weight:700;letter-spacing:-0.3px;color:${C.heading};">Hello ${safe},</p>`;
 }
 
 /** `href` must already be HTML-escaped by the caller. */
@@ -297,24 +285,22 @@ export function emailMessageBox(safeText) {
     </table>`;
 }
 
-function otpBox(safeOtp) {
+function otpBox(safeOtp, ttlMinutes) {
   const raw = String(safeOtp ?? "");
-  const digits = /^[A-Za-z0-9]{3,12}$/.test(raw) ? raw.split("") : null;
-  const cells = digits
-    ? digits
-        .map(
-          (d, i) =>
-            `<td class="otp-cell" width="46" height="58" align="center" valign="middle" bgcolor="${C.white}" style="width:46px;height:58px;background:${C.white};border:1px solid ${C.borderStrong};border-bottom:3px solid ${C.electric};border-radius:10px;font-family:${MONO};font-size:28px;font-weight:800;color:${C.navyMid};">${d}</td>${i < digits.length - 1 ? '<td width="8" style="width:8px;font-size:0;line-height:0;">&nbsp;</td>' : ""}`,
-        )
-        .join("")
-    : `<td style="font-family:${MONO};font-size:34px;font-weight:800;letter-spacing:10px;color:${C.navyMid};">${raw}</td>`;
+  const expiry = ttlMinutes
+    ? `Valid for ${escapeHtml(String(ttlMinutes))} minutes &nbsp;&middot;&nbsp; Do not share`
+    : "Do not share this code with anyone";
   return `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0;">
       <tr>
-        <td align="center" bgcolor="${C.panel}" style="padding:28px 12px 26px;background:${C.panel};background-image:linear-gradient(180deg,${C.tint} 0%,${C.panel} 100%);border:1px solid ${C.border};border-radius:16px;">
-          <p style="margin:0 0 16px;font-family:${FONT};font-size:11px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;color:${C.muted};">Your one-time code</p>
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr>${cells}</tr></table>
-          <p style="margin:16px 0 0;font-family:${FONT};font-size:12px;color:${C.faint};">Enter this code to continue. Never share it with anyone.</p>
+        <td align="center" bgcolor="${C.navy}" style="padding:32px 16px 28px;background:${C.navy};background-image:radial-gradient(circle at 50% -20%,rgba(82,107,255,0.55) 0%,rgba(82,107,255,0) 60%),linear-gradient(135deg,${C.navy} 0%,${C.navyMid} 100%);border-radius:18px;">
+          <p style="margin:0 0 16px;font-family:${FONT};font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:${C.aqua};">Verification code</p>
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+            <tr>
+              <td class="otp-code" align="center" bgcolor="#1A2878" style="padding:14px 14px 14px 28px;background:#1A2878;border:1px solid #3B4FBF;border-radius:12px;font-family:${MONO};font-size:38px;line-height:1.1;font-weight:800;letter-spacing:12px;color:${C.white};">${raw}</td>
+            </tr>
+          </table>
+          <p style="margin:18px 0 0;font-family:${FONT};font-size:12px;letter-spacing:0.3px;color:#AAB6D3;">${expiry}</p>
         </td>
       </tr>
     </table>`;
@@ -424,7 +410,7 @@ function wrapTemplate(title, bodyHtml, options = {}) {
       .px { padding-left:22px !important; padding-right:22px !important; }
       .h1 { font-size:25px !important; }
       .hide-sm { display:none !important; }
-      .otp-cell { width:38px !important; height:50px !important; font-size:22px !important; }
+      .otp-code { font-size:28px !important; letter-spacing:8px !important; padding:12px 8px 12px 18px !important; }
     }
   </style>
 </head>
@@ -633,20 +619,20 @@ export async function sendLoginOtpEmail(user, otp, ttlMinutes = 10) {
     `
       ${greeting(user.fullName, photo)}
       ${emailParagraph("Use the 6-digit one-time password (OTP) below to finish signing in to the SRAVORA Technologies portal.")}
-      ${otpBox(safeOtp)}
+      ${otpBox(safeOtp, ttlMinutes)}
       ${emailParagraph(`This code expires in ${strong(`${ttlMinutes} minutes`)}. Enter it on the sign-in screen to continue.`)}
       ${emailNotice("<strong>Didn't try to sign in?</strong> Someone may know your password. Change it right away and never share this code with anyone &mdash; our team will never ask for it.", "warning")}
     `,
     {
       badge: "Security",
       badgeTone: "electric",
-      preheader: `Your SRAVORA code is ${otp}. It expires in ${ttlMinutes} minutes.`,
+      preheader: `Open this email to view your one-time code. It expires in ${ttlMinutes} minutes.`,
     },
   );
 
   return sendEmail({
     to: user.email,
-    subject: `${otp} is your SRAVORA Technologies Login OTP`,
+    subject: "Your SRAVORA Technologies sign-in code",
     html,
     text: `Hello ${user.fullName}, your SRAVORA login OTP is ${otp}. It expires in ${ttlMinutes} minutes. Do not share this code with anyone.`,
   });
