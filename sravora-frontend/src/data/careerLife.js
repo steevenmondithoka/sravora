@@ -8,7 +8,7 @@
 
 export const internshipGallery = [
   {
-    src: "/images/internship/pair-programming.jpg",
+    src: "/images/internship/pair-programming.png",
     alt: "Interns pair programming at a shared workstation with a mentor nearby",
     tag: "Build",
     icon: "Code2",
@@ -16,7 +16,7 @@ export const internshipGallery = [
     caption: "Students work through real project tasks with a mentor close by.",
   },
   {
-    src: "/images/internship/mentor-review.jpg",
+    src: "/images/internship/mentor-review.png",
     alt: "A mentor reviewing an intern's work on screen",
     tag: "Mentorship",
     icon: "Users",
@@ -24,7 +24,7 @@ export const internshipGallery = [
     caption: "Clear, practical feedback on code and design.",
   },
   {
-    src: "/images/internship/team-session.jpg",
+    src: "/images/internship/team-session.png",
     alt: "Interns collaborating around a table during a team session",
     tag: "Teamwork",
     icon: "MessageSquare",
