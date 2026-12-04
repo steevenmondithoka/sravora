@@ -32,7 +32,7 @@ export const internshipGallery = [
     caption: "Plan, discuss and unblock each other.",
   },
   {
-    src: "/images/internship/demo-day.jpg",
+    src: "/images/internship/demo-day.png",
     alt: "An intern presenting a project demo to the group",
     tag: "Showcase",
     icon: "Rocket",
@@ -40,7 +40,7 @@ export const internshipGallery = [
     caption: "Present what you built and explain your decisions.",
   },
   {
-    src: "/images/internship/certificate.jpg",
+    src: "/images/internship/certificate.png",
     alt: "Interns celebrating completion of the programme",
     tag: "Milestone",
     icon: "Award",
@@ -51,7 +51,7 @@ export const internshipGallery = [
 
 export const lifeGallery = [
   {
-    src: "/images/life/collaboration.jpg",
+    src: "/images/life/collaboration.png",
     alt: "SRAVORA team members collaborating at a desk",
     tag: "Collaboration",
     icon: "Users",
@@ -59,7 +59,7 @@ export const lifeGallery = [
     caption: "Everyone sees the work from idea to launch.",
   },
   {
-    src: "/images/life/design-review.jpg",
+    src: "/images/life/design-review.png",
     alt: "Team reviewing a product design on a monitor",
     tag: "Craft",
     icon: "Layers",
@@ -67,7 +67,7 @@ export const lifeGallery = [
     caption: "Quality is a team habit.",
   },
   {
-    src: "/images/life/focus.jpg",
+    src: "/images/life/focus.png",
     alt: "Engineer focused on building a feature",
     tag: "Focus",
     icon: "Code2",
@@ -75,7 +75,7 @@ export const lifeGallery = [
     caption: "Room to think and build well.",
   },
   {
-    src: "/images/life/discussion.jpg",
+    src: "/images/life/discussion.png",
     alt: "Team discussing an approach around a whiteboard",
     tag: "Ideas",
     icon: "Lightbulb",
@@ -83,7 +83,7 @@ export const lifeGallery = [
     caption: "Good ideas can come from anyone.",
   },
   {
-    src: "/images/life/learning.jpg",
+    src: "/images/life/learning.png",
     alt: "Team members learning together",
     tag: "Growth",
     icon: "Sparkles",
