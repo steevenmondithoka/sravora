@@ -285,9 +285,13 @@ function wrapTemplate(title, bodyHtml, options = {}) {
   const year = new Date().getFullYear();
 
   // Logo must be a public https image URL (PNG/JPG; Gmail blocks SVG).
-  // Override with EMAIL_LOGO_URL, otherwise <CLIENT_URL>/logo.png is used.
+  // Priority: EMAIL_LOGO_URL -> <BACKEND_URL>/email-assets/logo.png (served by
+  // this backend from backend/assets) -> <CLIENT_URL>/logo.png
+  const backendPublic =
+    env.backendUrl && !/localhost|127\.0\.0\.1/i.test(env.backendUrl);
   const logoUrl = escapeHtml(
     (process.env.EMAIL_LOGO_URL || "").trim() ||
+      (backendPublic ? `${env.backendUrl}/email-assets/logo.png` : "") ||
       (env.clientUrl ? `${env.clientUrl}/logo.png` : ""),
   );
 

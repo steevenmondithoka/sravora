@@ -1,3 +1,6 @@
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -24,6 +27,20 @@ import chatRoutes from "./routes/chatRoutes.js";
 import careerRoutes from "./routes/careerRoutes.js";
 import exportRoutes from "./routes/exportRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Logo used in emails. Served from a public, un-rate-limited path so mail
+// clients (Gmail, Outlook) can load it: <BACKEND_URL>/email-assets/logo.png
+const EMAIL_LOGO_CANDIDATES = [
+  process.env.EMAIL_LOGO_PATH,
+  process.env.CERTIFICATE_LOGO_PATH,
+  path.resolve(
+    __dirname,
+    "../assets/sravora_technologies_full_transparent.png",
+  ),
+  path.resolve(__dirname, "../assets/logo.png"),
+].filter(Boolean);
 
 const app = express();
 
@@ -67,6 +84,13 @@ app.use(mongoSanitize());
 if (env.nodeEnv !== "test") {
   app.use(morgan(env.isProd ? "combined" : "dev"));
 }
+
+app.get("/email-assets/logo.png", (_req, res) => {
+  const file = EMAIL_LOGO_CANDIDATES.find((f) => fs.existsSync(f));
+  if (!file) return res.status(404).end();
+  res.set("Cache-Control", "public, max-age=86400");
+  return res.type("png").sendFile(file);
+});
 
 app.use("/api", apiLimiter);
 
