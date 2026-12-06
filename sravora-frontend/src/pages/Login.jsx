@@ -11,61 +11,77 @@ import {
 import {
   AlertCircle,
   ArrowLeft,
-  Award,
-  Bell,
-  Briefcase,
+  BookOpen,
+  Braces,
   CheckCircle2,
   Code2,
+  Cpu,
   Eye,
   EyeOff,
-  GraduationCap,
+  KeyRound,
+  Lightbulb,
   Loader2,
-  Lock,
+  Mail,
   MailCheck,
+  Network,
   RefreshCw,
-  Rocket,
-  ShieldCheck,
+  Sparkles,
+  TrendingUp,
 } from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
 import { useAuth } from "../context/AuthContext.jsx";
-import Button from "../components/ui/Button.jsx";
-
-// 16px on mobile avoids Safari focus zoom, 14px on sm+
-const inputClass =
-  "mt-1.5 w-full rounded-xl border border-white/15 bg-[#05070C] px-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-white/35 outline-none transition focus:border-electric focus:ring-2 focus:ring-electric/25";
 
 /* ════════════════════════════════════════════════════════════
-   "CAMPUS TO CAREER" — animated night-city scene
-   Layers: starry sky + moon  →  far skyline  →  campus & office
-   towers with glowing windows  →  silhouettes walking to study
-   and work. Mouse parallax, floating glass cards, live code
-   typing, progress ring and a Learn → Build → Ship → Hired
-   journey tracker. Pure SVG + framer-motion, no assets needed.
+   STYLES (keyframes for floating elements, mesh gradient, particles)
    ════════════════════════════════════════════════════════════ */
+const css = `
+@keyframes sv-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+@keyframes sv-drift{0%{transform:translate(0,0) rotate(0deg)}100%{transform:translate(22px,-26px) rotate(28deg)}}
+@keyframes sv-mesh{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes sv-twinkle{0%,100%{opacity:.12}50%{opacity:.9}}
+@keyframes sv-rise{0%{transform:translateY(0);opacity:0}20%{opacity:.8}100%{transform:translateY(-140px);opacity:0}}
+@keyframes sv-dash{to{stroke-dashoffset:-40}}
+.sv-float{animation:sv-float var(--d,6s) ease-in-out var(--delay,0s) infinite}
+.sv-drift{animation:sv-drift var(--d,9s) ease-in-out var(--delay,0s) infinite alternate}
+.sv-mesh{animation:sv-mesh 22s ease infinite}
+.sv-twinkle{animation:sv-twinkle var(--d,3s) ease-in-out var(--delay,0s) infinite}
+.sv-rise{animation:sv-rise var(--d,8s) linear var(--delay,0s) infinite}
+.sv-dash{animation:sv-dash 3s linear infinite}
+@media (prefers-reduced-motion:reduce){.sv-float,.sv-drift,.sv-mesh,.sv-twinkle,.sv-rise,.sv-dash{animation:none!important}}
+`;
 
-const STARS = Array.from({ length: 40 }, (_, i) => ({
-  x: (i * 83) % 600,
-  y: ((i * 47) % 190) + 8,
-  r: i % 5 === 0 ? 1.7 : 1.1,
-  d: (i % 7) * 0.45,
+const MESSAGES = [
+  "Learn. Build. Innovate.",
+  "Turn Ideas Into Technology.",
+  "Your Journey Starts Here.",
+  "Explore Your Potential.",
+];
+
+const HEADLINE = ["Building", "Tomorrow,", "Today."];
+
+const CARDS = [
+  { label: "Innovation", icon: Lightbulb, pos: "left-[3%] top-[2%]", delay: 0 },
+  { label: "Technology", icon: Cpu, pos: "left-[38%] -top-[2%]", delay: 1.2 },
+  { label: "Development", icon: Code2, pos: "right-[3%] top-[6%]", delay: 0.6 },
+  { label: "Learning", icon: BookOpen, pos: "left-[1%] top-[34%]", delay: 1.8 },
+  {
+    label: "Career Growth",
+    icon: TrendingUp,
+    pos: "right-[1%] top-[36%]",
+    delay: 2.4,
+  },
+];
+
+const PARTICLES = Array.from({ length: 22 }, (_, i) => ({
+  left: `${(i * 37) % 100}%`,
+  top: `${40 + ((i * 53) % 55)}%`,
+  size: i % 4 === 0 ? 4 : 2.5,
+  d: 7 + (i % 5) * 1.6,
+  delay: (i % 9) * 0.9,
 }));
 
-const STAGES = [
-  { label: "Learn", icon: GraduationCap },
-  { label: "Build", icon: Code2 },
-  { label: "Ship", icon: Rocket },
-  { label: "Hired", icon: Briefcase },
-];
-
-const NOTIFICATIONS = [
-  "Mentor assigned to your track",
-  "New project unlocked",
-  "Certificate verified",
-  "Interview invite received",
-];
-
 const CODE_SNIPPET =
-  "const you = await learn();\nyou.build(project);\nyou.ship();";
+  "const future = await build({\n  learn: true,\n  innovate: true,\n});";
 
 function useTypewriter(text, reduce) {
   const [out, setOut] = useState(reduce ? text : "");
@@ -83,515 +99,803 @@ function useTypewriter(text, reduce) {
         timer = setTimeout(() => {
           i = 0;
           setOut("");
-          timer = setTimeout(tick, 450);
-        }, 2400);
+          timer = setTimeout(tick, 500);
+        }, 2600);
       } else {
-        timer = setTimeout(tick, 55);
+        timer = setTimeout(tick, 50);
       }
     };
-    timer = setTimeout(tick, 600);
+    timer = setTimeout(tick, 700);
     return () => clearTimeout(timer);
   }, [text, reduce]);
   return out;
 }
 
-function Windows({ x, y, w, h, cols, rows, seed, colors, reduce }) {
-  const padX = 8;
-  const padY = 14;
-  const cw = (w - padX * 2) / cols;
-  const rh = (h - padY * 2) / rows;
-  const items = [];
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const n = r * cols + c;
-      if ((n * 7 + seed) % 4 === 0) continue;
-      items.push(
-        <rect
-          key={n}
-          x={x + padX + c * cw + 2}
-          y={y + padY + r * rh + 2}
-          width={cw - 4}
-          height={rh - 6}
-          rx="1.5"
-          fill={colors[(n + seed) % colors.length]}
-          opacity="0.75"
-        >
-          {!reduce && n % 5 === 0 && (
-            <animate
-              attributeName="opacity"
-              values="0.75;0.15;0.75"
-              dur={`${3 + (n % 4)}s`}
-              begin={`${(n % 6) * 0.6}s`}
-              repeatCount="indefinite"
-            />
-          )}
-        </rect>,
-      );
-    }
-  }
-  return <g>{items}</g>;
+/* ════════════════════════════════════════════════════════════
+   BRAND MARK — swap the inline monogram for your real logo:
+   import logo from "../assets/logo.png"  →  <img src={logo} ... />
+   ════════════════════════════════════════════════════════════ */
+function BrandMark({ className = "" }) {
+  return (
+    <Link
+      to="/"
+      aria-label="SRAVORA Technologies home"
+      className={`inline-flex items-center gap-2.5 ${className}`}
+    >
+      <span className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-electric to-cyan shadow-lg shadow-electric/40">
+        <span className="text-lg font-black text-white">S</span>
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 rounded-xl ring-1 ring-inset ring-white/30"
+        />
+      </span>
+      <span className="leading-tight">
+        <span className="block text-base font-extrabold tracking-wide text-white">
+          SRAVORA
+        </span>
+        <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-white/60">
+          Technologies
+        </span>
+      </span>
+    </Link>
+  );
 }
 
-function Silhouette({ y, scale, dur, delay, flip, bag, reduce }) {
-  const from = flip ? 690 : -90;
-  const to = flip ? -90 : 690;
-  const body = {
-    fill: "#060A16",
-    stroke: "#00AFC4",
-    strokeOpacity: 0.55,
-    strokeWidth: 1,
-  };
-  const swing = (a, oy) =>
-    !reduce && (
-      <animateTransform
+/* ════════════════════════════════════════════════════════════
+   ANIMATED CHARACTERS (lightweight SVG + SMIL — no heavy assets)
+   ════════════════════════════════════════════════════════════ */
+const An = ({ reduce, ...p }) => (reduce ? null : <animate {...p} />);
+const At = ({ reduce, ...p }) => (reduce ? null : <animateTransform {...p} />);
+
+function Head({ cx, cy, skin, hair, style = "short", phones, reduce }) {
+  return (
+    <g transform={`translate(${cx} ${cy})`}>
+      <At
+        reduce={reduce}
         attributeName="transform"
-        type="rotate"
-        values={`${a} 0 ${oy};${-a} 0 ${oy};${a} 0 ${oy}`}
-        dur="1s"
+        type="translate"
+        additive="sum"
+        values="0 0;0 -1.5;0 0"
+        dur="3.2s"
         repeatCount="indefinite"
       />
-    );
+      <circle cx="-9" cy="2" r="3.2" fill={skin} />
+      <circle r="15" fill={skin} />
+      {style === "long" && (
+        <path d="M-16 -4 Q-21 16 -12 26 L-7 4 Z" fill={hair} />
+      )}
+      {style === "bun" && <circle cx="-9" cy="-19" r="7.5" fill={hair} />}
+      <path
+        d="M-16 -1 Q-18 -21 0 -21 Q18 -21 16 -4 Q9 -13 -2 -13 Q-10 -13 -16 -1Z"
+        fill={hair}
+      />
+      <ellipse cx="4" cy="-1" rx="1.8" ry="2.5" fill="#1F2937">
+        <An
+          reduce={reduce}
+          attributeName="ry"
+          values="2.5;2.5;0.3;2.5"
+          keyTimes="0;0.92;0.96;1"
+          dur="4.5s"
+          repeatCount="indefinite"
+        />
+      </ellipse>
+      <ellipse cx="11" cy="-1" rx="1.8" ry="2.5" fill="#1F2937">
+        <An
+          reduce={reduce}
+          attributeName="ry"
+          values="2.5;2.5;0.3;2.5"
+          keyTimes="0;0.92;0.96;1"
+          dur="4.5s"
+          repeatCount="indefinite"
+        />
+      </ellipse>
+      <path
+        d="M5 7 Q9 11 13 7"
+        stroke="#7C2D12"
+        strokeWidth="1.6"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <circle cx="13" cy="5" r="2.6" fill="#F472B6" opacity="0.3" />
+      {phones && (
+        <g>
+          <path
+            d="M-15 -2 A15 17 0 0 1 15 -2"
+            stroke="#1E293B"
+            strokeWidth="4"
+            fill="none"
+            strokeLinecap="round"
+          />
+          <rect x="-19" y="-4" width="8" height="14" rx="4" fill="#00AFC4" />
+        </g>
+      )}
+    </g>
+  );
+}
 
+function Seated({
+  x,
+  y,
+  flip,
+  skin,
+  hair,
+  hairStyle,
+  top,
+  pants,
+  phones,
+  reduce,
+  delay = 0,
+}) {
+  const arm = (d1, d2, off) => (
+    <path
+      d={d1}
+      stroke={top}
+      strokeWidth="8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+    >
+      <An
+        reduce={reduce}
+        attributeName="d"
+        values={`${d1};${d2};${d1}`}
+        dur="0.5s"
+        begin={`${delay + off}s`}
+        repeatCount="indefinite"
+      />
+    </path>
+  );
   return (
-    <g transform={`translate(${reduce ? (flip ? 430 : 150) : from} ${y})`}>
-      {!reduce && (
-        <animateTransform
-          attributeName="transform"
-          type="translate"
-          values={`${from} ${y};${to} ${y}`}
-          dur={`${dur}s`}
+    <g transform={`translate(${x} ${y})${flip ? " scale(-1 1)" : ""}`}>
+      {/* chair */}
+      <rect x="-26" y="-50" width="6" height="56" rx="3" fill="#475569" />
+      <rect x="-24" y="4" width="42" height="7" rx="3.5" fill="#64748B" />
+      <rect x="-3" y="11" width="5" height="24" fill="#334155" />
+      <path
+        d="M-18 37 H16"
+        stroke="#334155"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      {/* legs */}
+      <rect x="-4" y="-8" width="48" height="14" rx="7" fill={pants} />
+      <rect x="34" y="-4" width="13" height="48" rx="6.5" fill={pants} />
+      <rect x="34" y="40" width="22" height="8" rx="4" fill="#0F172A" />
+      {/* torso */}
+      <rect x="-14" y="-56" width="29" height="62" rx="12" fill={top} />
+      <rect
+        x="-14"
+        y="-56"
+        width="12"
+        height="62"
+        rx="6"
+        fill="#fff"
+        opacity="0.1"
+      />
+      <Head
+        cx={3}
+        cy={-74}
+        skin={skin}
+        hair={hair}
+        style={hairStyle}
+        phones={phones}
+        reduce={reduce}
+      />
+      {/* typing arms */}
+      {arm("M4 -46 L24 -26 L52 -27", "M4 -46 L24 -26 L52 -23", 0)}
+      {arm("M6 -44 L28 -24 L58 -26", "M6 -44 L28 -24 L58 -29", 0.25)}
+      <circle cx="53" cy="-26" r="4.6" fill={skin}>
+        <An
+          reduce={reduce}
+          attributeName="cy"
+          values="-27;-23;-27"
+          dur="0.5s"
           begin={`${delay}s`}
           repeatCount="indefinite"
         />
-      )}
-      <ellipse cx="0" cy="2" rx="16" ry="3" fill="#000" opacity="0.4" />
-      <g transform={`scale(${flip ? -scale : scale} ${scale})`}>
-        <g>
-          {!reduce && (
-            <animateTransform
-              attributeName="transform"
-              type="translate"
-              values="0 0;0 -2.5;0 0"
-              dur="0.5s"
+      </circle>
+    </g>
+  );
+}
+
+function Desk({ x, y, w }) {
+  return (
+    <g>
+      <rect
+        x={x + 10}
+        y={y + 8}
+        width="7"
+        height={340 - y - 8}
+        fill="#2B3A6B"
+      />
+      <rect
+        x={x + w - 17}
+        y={y + 8}
+        width="7"
+        height={340 - y - 8}
+        fill="#2B3A6B"
+      />
+      <rect x={x} y={y} width={w} height="9" rx="4" fill="url(#sv-wood)" />
+    </g>
+  );
+}
+
+function Monitor({ x, y, w, h, accent, reduce, kind }) {
+  return (
+    <g>
+      <rect x={x + w / 2 - 4} y={y + h} width="8" height="16" fill="#475569" />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx="6"
+        fill="#0B1226"
+        stroke={accent}
+        strokeWidth="2"
+      />
+      <rect
+        x={x + 3}
+        y={y + 3}
+        width={w - 6}
+        height={h - 6}
+        rx="4"
+        fill="url(#sv-screen)"
+      />
+      {kind === "code" ? (
+        [0, 1, 2, 3].map((i) => (
+          <rect
+            key={i}
+            x={x + 10 + (i % 2) * 8}
+            y={y + 10 + i * 9}
+            width="20"
+            height="4"
+            rx="2"
+            fill={i % 2 ? "#00AFC4" : "#8FA2FF"}
+          >
+            <An
+              reduce={reduce}
+              attributeName="width"
+              values="14;42;26;14"
+              dur="3.2s"
+              begin={`${i * 0.5}s`}
               repeatCount="indefinite"
             />
-          )}
-          <g>
-            {swing(26, -78)}
-            <rect x="-3.5" y="-80" width="7" height="30" rx="3.5" {...body} />
-          </g>
-          <g>
-            {swing(-28, -44)}
-            <rect x="-4.5" y="-44" width="9" height="42" rx="4" {...body} />
-          </g>
-          <rect
-            x="-20"
-            y="-76"
-            width="10"
-            height="28"
-            rx="3"
-            fill={bag}
-            opacity="0.9"
+          </rect>
+        ))
+      ) : (
+        <g>
+          <circle
+            cx={x + w / 2}
+            cy={y + h / 2 - 3}
+            r="9"
+            fill="none"
+            stroke="#00AFC4"
+            strokeWidth="2"
           />
-          <rect x="-12" y="-82" width="24" height="40" rx="9" {...body} />
+          <path
+            d={`M${x + w / 2 - 3} ${y + h / 2 - 8} L${x + w / 2 + 6} ${y + h / 2 - 3} L${x + w / 2 - 3} ${y + h / 2 + 2} Z`}
+            fill="#00AFC4"
+          />
+          <rect
+            x={x + 10}
+            y={y + h - 14}
+            width={w - 20}
+            height="4"
+            rx="2"
+            fill="#ffffff"
+            opacity="0.2"
+          />
+          <rect
+            x={x + 10}
+            y={y + h - 14}
+            width="10"
+            height="4"
+            rx="2"
+            fill="#00AFC4"
+          >
+            <An
+              reduce={reduce}
+              attributeName="width"
+              values={`6;${w - 20};6`}
+              dur="6s"
+              repeatCount="indefinite"
+            />
+          </rect>
+        </g>
+      )}
+    </g>
+  );
+}
+
+function Presenter({ x, y, reduce }) {
+  const skin = "#8D5524";
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <ellipse cx="0" cy="2" rx="26" ry="5" fill="#000" opacity="0.28" />
+      <rect
+        x="-10"
+        y="-64"
+        width="9"
+        height="62"
+        rx="4.5"
+        fill="url(#sv-pants)"
+      />
+      <rect
+        x="1"
+        y="-64"
+        width="9"
+        height="62"
+        rx="4.5"
+        fill="url(#sv-pants)"
+      />
+      <rect x="-12" y="-6" width="15" height="7" rx="3.5" fill="#0F172A" />
+      <rect x="-1" y="-6" width="15" height="7" rx="3.5" fill="#0F172A" />
+      <rect
+        x="-16"
+        y="-124"
+        width="32"
+        height="68"
+        rx="13"
+        fill="url(#sv-pink)"
+      />
+      <path d="M-5 -124 L0 -102 L5 -124 Z" fill="#fff" />
+      {/* arm holding documents */}
+      <path
+        d="M-13 -114 Q-25 -92 -10 -82"
+        stroke="#E0509B"
+        strokeWidth="8"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <g transform="rotate(-8 -8 -86)">
+        <rect x="-22" y="-100" width="24" height="30" rx="2.5" fill="#F8FAFC" />
+        {[0, 1, 2, 3].map((i) => (
+          <rect
+            key={i}
+            x="-18"
+            y={-94 + i * 6}
+            width={i === 0 ? 10 : 16}
+            height="2.5"
+            rx="1.2"
+            fill={i === 0 ? "#526BFF" : "#CBD5E1"}
+          />
+        ))}
+      </g>
+      <circle cx="-9" cy="-82" r="4.6" fill={skin} />
+      {/* gesturing arm */}
+      <g>
+        <At
+          reduce={reduce}
+          attributeName="transform"
+          type="rotate"
+          values="-6 15 -112;24 15 -112;-6 15 -112"
+          dur="3.4s"
+          repeatCount="indefinite"
+        />
+        <path
+          d="M15 -114 L36 -92"
+          stroke="#E0509B"
+          strokeWidth="8"
+          strokeLinecap="round"
+        />
+        <circle cx="38" cy="-90" r="4.6" fill={skin} />
+      </g>
+      <Head
+        cx={1}
+        cy={-142}
+        skin={skin}
+        hair="#1B1B1B"
+        style="bun"
+        reduce={reduce}
+      />
+    </g>
+  );
+}
+
+function Walker({
+  y,
+  scale,
+  dur,
+  delay,
+  flip,
+  skin,
+  hair,
+  hairStyle,
+  top,
+  topSolid,
+  pants,
+  item,
+  reduce,
+}) {
+  const from = flip ? 700 : -80;
+  const to = flip ? -80 : 700;
+  const swing = (a, oy) => (
+    <At
+      reduce={reduce}
+      attributeName="transform"
+      type="rotate"
+      values={`${a} 0 ${oy};${-a} 0 ${oy};${a} 0 ${oy}`}
+      dur="1.05s"
+      repeatCount="indefinite"
+    />
+  );
+  return (
+    <g transform={`translate(${reduce ? (flip ? 480 : 120) : from} ${y})`}>
+      <At
+        reduce={reduce}
+        attributeName="transform"
+        type="translate"
+        values={`${from} ${y};${to} ${y}`}
+        dur={`${dur}s`}
+        begin={`${delay}s`}
+        repeatCount="indefinite"
+      />
+      <ellipse cx="0" cy="2" rx="24" ry="4.5" fill="#000" opacity="0.3" />
+      <g transform={`scale(${flip ? -scale : scale} ${scale})`}>
+        <g>
+          <At
+            reduce={reduce}
+            attributeName="transform"
+            type="translate"
+            values="0 0;0 -3;0 0"
+            dur="0.52s"
+            repeatCount="indefinite"
+          />
           <g>
-            {swing(28, -44)}
-            <rect x="-4.5" y="-44" width="9" height="42" rx="4" {...body} />
+            {swing(26, -112)}
+            <rect
+              x="-4"
+              y="-114"
+              width="8"
+              height="34"
+              rx="4"
+              fill={topSolid}
+              opacity="0.85"
+            />
           </g>
-          <circle cx="0" cy="-96" r="12" {...body} />
           <g>
-            {swing(-26, -78)}
-            <rect x="-3.5" y="-80" width="7" height="30" rx="3.5" {...body} />
+            {swing(-28, -64)}
+            <rect
+              x="-4.5"
+              y="-64"
+              width="9"
+              height="64"
+              rx="4.5"
+              fill={pants}
+              opacity="0.85"
+            />
+            <rect
+              x="-4.5"
+              y="-6"
+              width="15"
+              height="7"
+              rx="3.5"
+              fill="#0F172A"
+            />
           </g>
+          <rect x="-16" y="-124" width="32" height="66" rx="13" fill={top} />
+          <g>
+            {swing(28, -64)}
+            <rect
+              x="-4.5"
+              y="-64"
+              width="9"
+              height="64"
+              rx="4.5"
+              fill={pants}
+            />
+            <rect
+              x="-4.5"
+              y="-6"
+              width="15"
+              height="7"
+              rx="3.5"
+              fill="#0F172A"
+            />
+          </g>
+          <Head
+            cx={1}
+            cy={-142}
+            skin={skin}
+            hair={hair}
+            style={hairStyle}
+            reduce={reduce}
+          />
+          {/* held item */}
+          <path
+            d="M13 -114 L26 -92 L40 -90"
+            stroke={topSolid}
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+          {item === "laptop" ? (
+            <g>
+              <rect
+                x="30"
+                y="-98"
+                width="30"
+                height="5"
+                rx="2"
+                fill="#CBD5E1"
+              />
+              <rect
+                x="30"
+                y="-103"
+                width="30"
+                height="5"
+                rx="2"
+                fill="#94A3B8"
+              />
+            </g>
+          ) : (
+            <g>
+              <rect
+                x="32"
+                y="-108"
+                width="20"
+                height="26"
+                rx="2"
+                fill="#F8FAFC"
+              />
+              <rect
+                x="36"
+                y="-102"
+                width="12"
+                height="2.5"
+                rx="1"
+                fill="#526BFF"
+              />
+              <rect
+                x="36"
+                y="-96"
+                width="12"
+                height="2.5"
+                rx="1"
+                fill="#CBD5E1"
+              />
+            </g>
+          )}
+          <circle cx="41" cy="-90" r="4.6" fill={skin} />
         </g>
       </g>
     </g>
   );
 }
 
-function BackLayer({ reduce }) {
+function CharacterScene({ reduce }) {
   return (
     <svg
-      viewBox="0 0 600 450"
-      preserveAspectRatio="xMidYMax slice"
+      viewBox="0 0 640 380"
+      preserveAspectRatio="xMidYMax meet"
       className="h-full w-full"
       aria-hidden="true"
     >
       <defs>
-        <radialGradient id="lg-moon" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#FFF4D6" stopOpacity="0.95" />
-          <stop offset="0.35" stopColor="#FFE3A3" stopOpacity="0.35" />
-          <stop offset="1" stopColor="#FFE3A3" stopOpacity="0" />
+        {[
+          ["sv-pink", "#F472B6", "#DB2777"],
+          ["sv-blue", "#7C8CFF", "#3B4FD8"],
+          ["sv-teal", "#2DD4BF", "#0E9AA7"],
+          ["sv-amber", "#FBBF24", "#D97706"],
+          ["sv-pants", "#3B4A6B", "#1E293B"],
+          ["sv-wood", "#5B6FB8", "#3B4A8C"],
+          ["sv-screen", "#13224F", "#0B1226"],
+        ].map(([id, a, b]) => (
+          <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={a} />
+            <stop offset="1" stopColor={b} />
+          </linearGradient>
+        ))}
+        <radialGradient id="sv-floor" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#526BFF" stopOpacity="0.35" />
+          <stop offset="1" stopColor="#526BFF" stopOpacity="0" />
         </radialGradient>
       </defs>
 
-      {STARS.map((s, i) => (
-        <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#fff" opacity="0.8">
-          {!reduce && (
-            <animate
-              attributeName="opacity"
-              values="0.15;0.95;0.15"
-              dur={`${2.5 + (i % 4)}s`}
-              begin={`${s.d}s`}
-              repeatCount="indefinite"
-            />
-          )}
+      {/* network constellation */}
+      <g stroke="#7DD3FC" strokeOpacity="0.35" strokeWidth="1" fill="none">
+        <polyline
+          className="sv-dash"
+          strokeDasharray="4 6"
+          points="60,60 150,28 250,70 330,22 430,64 540,30 610,76"
+        />
+        <polyline
+          className="sv-dash"
+          strokeDasharray="4 6"
+          points="150,28 190,110 250,70"
+        />
+        <polyline
+          className="sv-dash"
+          strokeDasharray="4 6"
+          points="430,64 470,120 540,30"
+        />
+      </g>
+      {[
+        [60, 60],
+        [150, 28],
+        [250, 70],
+        [330, 22],
+        [430, 64],
+        [540, 30],
+        [610, 76],
+        [190, 110],
+        [470, 120],
+      ].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r="3" fill="#00AFC4">
+          <An
+            reduce={reduce}
+            attributeName="r"
+            values="2.5;4.5;2.5"
+            dur={`${3 + (i % 3)}s`}
+            begin={`${i * 0.4}s`}
+            repeatCount="indefinite"
+          />
         </circle>
       ))}
 
-      {/* moon */}
-      <circle cx="480" cy="84" r="70" fill="url(#lg-moon)" />
-      <circle cx="480" cy="84" r="28" fill="#FFF4D6" />
-      <circle cx="470" cy="78" r="5" fill="#EBD9A8" opacity="0.6" />
-      <circle cx="488" cy="94" r="3.5" fill="#EBD9A8" opacity="0.6" />
-
-      {/* shooting star */}
-      {!reduce && (
-        <line
-          x1="0"
-          y1="0"
-          x2="36"
-          y2="14"
-          stroke="#fff"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          opacity="0"
-        >
-          <animateTransform
-            attributeName="transform"
-            type="translate"
-            values="80 30;300 118"
-            dur="6s"
-            begin="2s"
-            repeatCount="indefinite"
-          />
-          <animate
-            attributeName="opacity"
-            values="0;1;0"
-            dur="6s"
-            begin="2s"
-            repeatCount="indefinite"
-          />
-        </line>
-      )}
-
-      {/* far skyline */}
-      <g fill="#0B1330" opacity="0.85">
-        {[
-          [0, 300, 40, 90],
-          [40, 270, 30, 120],
-          [70, 310, 44, 80],
-          [250, 290, 34, 100],
-          [284, 260, 28, 130],
-          [312, 300, 40, 90],
-          [360, 280, 30, 110],
-          [520, 300, 36, 90],
-          [556, 262, 44, 128],
-        ].map(([x, y, w, h], i) => (
-          <rect key={i} x={x} y={y} width={w} height={h} />
-        ))}
-      </g>
-    </svg>
-  );
-}
-
-function FrontLayer({ reduce }) {
-  const warm = ["#FFD27A", "#FFE3A3"];
-  const cool = ["#00AFC4", "#526BFF", "#FFD27A", "#7DD3FC"];
-
-  return (
-    <svg
-      viewBox="0 0 600 450"
-      preserveAspectRatio="xMidYMax slice"
-      className="h-full w-full"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="lg-ground" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#101B3C" />
-          <stop offset="1" stopColor="#050812" />
-        </linearGradient>
-        <radialGradient id="lg-lamp" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#FFD27A" stopOpacity="0.6" />
-          <stop offset="1" stopColor="#FFD27A" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      {/* ── Campus (study) ── */}
-      <rect x="22" y="372" width="206" height="8" fill="#16224A" />
-      <rect x="30" y="290" width="190" height="84" fill="#101A3A" />
-      <polygon points="24,290 125,252 226,290" fill="#16224A" />
-      <rect x="108" y="206" width="34" height="48" fill="#16224A" />
-      <path d="M104 206 Q125 172 146 206 Z" fill="#1B2A5C" />
-      <line
-        x1="125"
-        y1="172"
-        x2="125"
-        y2="156"
-        stroke="#9CA3AF"
-        strokeWidth="1.5"
-      />
-      <path d="M125 156 l14 4 l-14 4 z" fill="#00AFC4">
-        {!reduce && (
-          <animate
-            attributeName="d"
-            values="M125 156 l14 4 l-14 4 z;M125 156 l16 2 l-16 6 z;M125 156 l14 4 l-14 4 z"
-            dur="2s"
-            repeatCount="indefinite"
-          />
-        )}
-      </path>
-      <circle
-        cx="125"
-        cy="228"
-        r="9"
-        fill="#05070C"
-        stroke="#00AFC4"
-        strokeWidth="1.5"
-      />
-      <line
-        x1="125"
-        y1="228"
-        x2="125"
-        y2="221"
-        stroke="#fff"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      >
-        {!reduce && (
-          <animateTransform
-            attributeName="transform"
-            type="rotate"
-            from="0 125 228"
-            to="360 125 228"
-            dur="10s"
-            repeatCount="indefinite"
-          />
-        )}
-      </line>
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <g key={i}>
-          <rect x={44 + i * 28} y="298" width="8" height="76" fill="#1B2A5C" />
-          {i < 5 && (
-            <rect
-              x={56 + i * 28}
-              y="312"
-              width="16"
-              height="30"
-              rx="2"
-              fill={warm[i % 2]}
-              opacity="0.8"
-            >
-              {!reduce && (
-                <animate
-                  attributeName="opacity"
-                  values="0.85;0.35;0.85"
-                  dur={`${4 + (i % 3)}s`}
-                  begin={`${i * 0.7}s`}
-                  repeatCount="indefinite"
-                />
-              )}
-            </rect>
-          )}
-        </g>
-      ))}
-      {/* library annex */}
-      <rect x="234" y="322" width="72" height="58" fill="#0E1730" />
-      <Windows
-        x={234}
-        y={322}
-        w={72}
-        h={58}
-        cols={3}
-        rows={3}
-        seed={2}
-        colors={warm}
-        reduce={reduce}
-      />
-
-      {/* ── Office towers (work) ── */}
-      <rect x="326" y="176" width="72" height="204" fill="#0E1730" />
-      <Windows
-        x={326}
-        y={176}
-        w={72}
-        h={204}
-        cols={4}
-        rows={10}
-        seed={1}
-        colors={cool}
-        reduce={reduce}
-      />
-      <rect x="406" y="120" width="82" height="260" fill="#12204A" />
-      <Windows
-        x={406}
-        y={120}
-        w={82}
-        h={260}
-        cols={4}
-        rows={13}
-        seed={3}
-        colors={cool}
-        reduce={reduce}
-      />
-      <line
-        x1="447"
-        y1="120"
-        x2="447"
-        y2="92"
-        stroke="#9CA3AF"
-        strokeWidth="2"
-      />
-      <circle cx="447" cy="90" r="3.5" fill="#F87171">
-        {!reduce && (
-          <animate
-            attributeName="opacity"
-            values="1;0.1;1"
-            dur="1.6s"
-            repeatCount="indefinite"
-          />
-        )}
-      </circle>
-      <rect x="496" y="212" width="74" height="168" fill="#0E1730" />
-      <Windows
-        x={496}
-        y={212}
-        w={74}
-        h={168}
-        cols={4}
-        rows={8}
-        seed={5}
-        colors={cool}
-        reduce={reduce}
-      />
-      {/* rooftop sign */}
-      <rect
-        x="500"
-        y="196"
-        width="66"
-        height="14"
-        rx="3"
-        fill="#05070C"
-        stroke="#526BFF"
-      />
-      <text
-        x="533"
-        y="206.5"
-        textAnchor="middle"
-        fontSize="8"
-        fontWeight="800"
-        letterSpacing="2"
-        fill="#00AFC4"
-      >
-        SRAVORA
-      </text>
-
-      {/* ── Ground ── */}
-      <rect y="380" width="600" height="70" fill="url(#lg-ground)" />
-      <rect y="379" width="600" height="2" fill="#526BFF" opacity="0.5" />
-      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+      {/* floor glow + holographic board */}
+      <ellipse cx="320" cy="344" rx="300" ry="26" fill="url(#sv-floor)" />
+      <rect y="338" width="640" height="2" fill="#526BFF" opacity="0.35" />
+      <g>
         <rect
-          key={i}
-          x={20 + i * 80}
-          y="425"
-          width="38"
-          height="3"
-          rx="1.5"
-          fill="#fff"
-          opacity="0.12"
+          x="270"
+          y="78"
+          width="130"
+          height="86"
+          rx="10"
+          fill="#0B1226"
+          fillOpacity="0.7"
+          stroke="#8FA2FF"
+          strokeOpacity="0.6"
         />
-      ))}
+        {[0, 1, 2, 3, 4].map((i) => (
+          <rect
+            key={i}
+            x={286 + i * 22}
+            y={150 - 20}
+            width="12"
+            height="20"
+            rx="3"
+            fill={i % 2 ? "#00AFC4" : "#526BFF"}
+          >
+            <An
+              reduce={reduce}
+              attributeName="height"
+              values={`${16 + i * 6};${50 - i * 4};${16 + i * 6}`}
+              dur="3.6s"
+              begin={`${i * 0.3}s`}
+              repeatCount="indefinite"
+            />
+            <An
+              reduce={reduce}
+              attributeName="y"
+              values={`${150 - (16 + i * 6)};${150 - (50 - i * 4)};${150 - (16 + i * 6)}`}
+              dur="3.6s"
+              begin={`${i * 0.3}s`}
+              repeatCount="indefinite"
+            />
+          </rect>
+        ))}
+        <path
+          d="M284 112 Q320 88 350 100 T392 90"
+          stroke="#FFD27A"
+          strokeWidth="2"
+          fill="none"
+          strokeLinecap="round"
+        />
+      </g>
 
-      {/* street lamps */}
-      {[312, 592].map((x, i) => (
-        <g key={x}>
-          <circle cx={x} cy="340" r="34" fill="url(#lg-lamp)">
-            {!reduce && (
-              <animate
-                attributeName="opacity"
-                values="0.6;1;0.6"
-                dur={`${3 + i}s`}
-                repeatCount="indefinite"
-              />
-            )}
-          </circle>
-          <rect x={x - 1.5} y="340" width="3" height="40" fill="#2B2250" />
-          <circle cx={x} cy="338" r="4" fill="#FFE3A3" />
-        </g>
-      ))}
-
-      {/* silhouettes heading to study & work */}
-      <Silhouette
-        y={408}
-        scale={0.82}
-        dur={18}
-        delay={0}
-        bag="#F59E0B"
+      {/* developer desk */}
+      <Desk x={122} y={274} w={146} />
+      <Monitor
+        x={188}
+        y={210}
+        w={72}
+        h={52}
+        accent="#526BFF"
+        kind="code"
         reduce={reduce}
       />
-      <Silhouette
-        y={414}
-        scale={0.78}
-        dur={24}
-        delay={5}
+      <rect x="138" y="268" width="46" height="6" rx="3" fill="#94A3B8" />
+      <rect x="236" y="262" width="12" height="12" rx="3" fill="#F8FAFC" />
+      <Seated
+        x={96}
+        y={292}
+        skin="#F2C9A0"
+        hair="#3B2A1A"
+        hairStyle="short"
+        top="url(#sv-blue)"
+        pants="url(#sv-pants)"
+        reduce={reduce}
+      />
+
+      {/* student desk (mirrored) */}
+      <Desk x={372} y={274} w={146} />
+      <Monitor
+        x={378}
+        y={210}
+        w={72}
+        h={52}
+        accent="#00AFC4"
+        kind="learn"
+        reduce={reduce}
+      />
+      <rect x="456" y="268" width="46" height="6" rx="3" fill="#94A3B8" />
+      <rect x="400" y="256" width="30" height="5" rx="1.5" fill="#F59E0B" />
+      <rect x="403" y="251" width="26" height="5" rx="1.5" fill="#EC4899" />
+      <Seated
+        x={546}
+        y={292}
         flip
-        bag="#526BFF"
+        skin="#C68642"
+        hair="#111827"
+        hairStyle="long"
+        top="url(#sv-teal)"
+        pants="url(#sv-pants)"
+        phones
+        delay={0.2}
         reduce={reduce}
       />
-      <Silhouette
-        y={436}
-        scale={1.05}
-        dur={15}
-        delay={2}
-        bag="#10B981"
+
+      {/* business professional presenting */}
+      <Presenter x={334} y={340} reduce={reduce} />
+
+      {/* people walking with laptops / documents */}
+      <Walker
+        y={362}
+        scale={0.82}
+        dur={22}
+        delay={0}
+        skin="#F2C9A0"
+        hair="#7C4A1E"
+        hairStyle="short"
+        top="url(#sv-amber)"
+        topSolid="#E8A317"
+        pants="url(#sv-pants)"
+        item="laptop"
+        reduce={reduce}
+      />
+      <Walker
+        y={358}
+        scale={0.74}
+        dur={28}
+        delay={6}
+        flip
+        skin="#E8B98F"
+        hair="#1B1B1B"
+        hairStyle="long"
+        top="url(#sv-blue)"
+        topSolid="#4A5FE6"
+        pants="url(#sv-pants)"
+        item="docs"
         reduce={reduce}
       />
     </svg>
   );
 }
 
-function GlassCard({ children, className = "", floatDelay = 0, reduce }) {
-  return (
-    <motion.div
-      animate={reduce ? undefined : { y: [0, -7, 0] }}
-      transition={{
-        duration: 5 + floatDelay,
-        delay: floatDelay,
-        repeat: Infinity,
-        ease: "easeInOut",
-      }}
-      className={`absolute rounded-2xl border border-white/20 bg-white/[0.08] shadow-xl shadow-black/40 backdrop-blur-md ${className}`}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-function CampusCareerScene({ reduce }) {
-  const mx = useMotionValue(0);
-  const smx = useSpring(mx, { stiffness: 60, damping: 18 });
-  const backX = useTransform(smx, [-1, 1], [-10, 10]);
-  const frontX = useTransform(smx, [-1, 1], [-24, 24]);
-  const cardsX = useTransform(smx, [-1, 1], [8, -8]);
-
-  const [stage, setStage] = useState(0);
-  const [noteIndex, setNoteIndex] = useState(0);
+/* ════════════════════════════════════════════════════════════
+   HERO PANEL (left on desktop, compact banner on mobile)
+   ════════════════════════════════════════════════════════════ */
+function HeroPanel({ reduce }) {
+  const [msg, setMsg] = useState(0);
   const typed = useTypewriter(CODE_SNIPPET, reduce);
 
   useEffect(() => {
     if (reduce) return undefined;
-    const a = setInterval(() => setStage((s) => (s + 1) % STAGES.length), 2200);
-    const b = setInterval(
-      () => setNoteIndex((n) => (n + 1) % NOTIFICATIONS.length),
-      3400,
-    );
-    return () => {
-      clearInterval(a);
-      clearInterval(b);
-    };
+    const t = setInterval(() => setMsg((m) => (m + 1) % MESSAGES.length), 3200);
+    return () => clearInterval(t);
   }, [reduce]);
 
-  const handleMove = (e) => {
+  const mx = useMotionValue(0);
+  const smx = useSpring(mx, { stiffness: 55, damping: 18 });
+  const bgX = useTransform(smx, [-1, 1], [-14, 14]);
+  const sceneX = useTransform(smx, [-1, 1], [-8, 8]);
+  const cardsX = useTransform(smx, [-1, 1], [14, -14]);
+
+  const onMove = (e) => {
     if (reduce) return;
     const r = e.currentTarget.getBoundingClientRect();
     mx.set(((e.clientX - r.left) / r.width) * 2 - 1);
@@ -599,216 +903,284 @@ function CampusCareerScene({ reduce }) {
 
   return (
     <div
-      role="img"
-      aria-label="Animated night scene: students and professionals walking past a campus and office towers, with a Learn, Build, Ship, Hired journey tracker"
-      onMouseMove={handleMove}
+      onMouseMove={onMove}
       onMouseLeave={() => mx.set(0)}
-      className="relative h-full w-full overflow-hidden bg-gradient-to-b from-[#060A1C] via-[#0C1538] to-[#1B1F5C]"
+      className="sv-mesh relative h-60 shrink-0 overflow-hidden sm:h-80 lg:h-auto lg:min-h-screen lg:w-[55%]"
+      style={{
+        backgroundImage:
+          "linear-gradient(135deg,#060A1E,#0F1B52,#0A3A5C,#17135A,#060A1E)",
+        backgroundSize: "300% 300%",
+      }}
     >
-      {/* aurora */}
+      {/* soft glows + grid */}
       <motion.div
+        style={{ x: bgX }}
         aria-hidden="true"
-        animate={
-          reduce ? undefined : { x: [-30, 30, -30], opacity: [0.35, 0.6, 0.35] }
-        }
-        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -left-10 top-0 h-40 w-3/4 rounded-full bg-electric/40 blur-[70px]"
-      />
-      <motion.div
-        aria-hidden="true"
-        animate={
-          reduce ? undefined : { x: [30, -30, 30], opacity: [0.3, 0.5, 0.3] }
-        }
-        transition={{ duration: 17, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -right-10 top-10 h-36 w-2/3 rounded-full bg-cyan/35 blur-[70px]"
-      />
-
-      <motion.div
-        style={{ x: backX }}
-        className="absolute -inset-x-8 inset-y-0"
+        className="pointer-events-none absolute inset-0"
       >
-        <BackLayer reduce={reduce} />
-      </motion.div>
-      <motion.div
-        style={{ x: frontX }}
-        className="absolute -inset-x-8 inset-y-0"
-      >
-        <FrontLayer reduce={reduce} />
+        <div className="absolute -left-20 top-0 h-80 w-80 rounded-full bg-electric/35 blur-[110px]" />
+        <div className="absolute -right-10 bottom-10 h-72 w-72 rounded-full bg-cyan/25 blur-[110px]" />
+        <div
+          className="absolute inset-0 opacity-[0.06]"
+          style={{
+            backgroundImage:
+              "linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)",
+            backgroundSize: "56px 56px",
+          }}
+        />
+        {/* floating geometric shapes */}
+        <span
+          className="sv-drift absolute left-[8%] top-[22%] h-10 w-10 rotate-12 rounded-xl border border-white/20"
+          style={{ "--d": "10s" }}
+        />
+        <span
+          className="sv-drift absolute right-[10%] top-[16%] h-7 w-7 rounded-full border border-cyan/40"
+          style={{ "--d": "12s", "--delay": "-3s" }}
+        />
+        <span
+          className="sv-drift absolute bottom-[34%] right-[6%] h-12 w-12 rotate-45 rounded-lg border border-electric/40"
+          style={{ "--d": "14s", "--delay": "-6s" }}
+        />
+        {/* floating tech icons */}
+        <Braces
+          className="sv-float absolute left-[46%] top-[14%] h-6 w-6 text-cyan/60"
+          style={{ "--d": "7s" }}
+        />
+        <Cpu
+          className="sv-float absolute right-[22%] top-[44%] hidden h-6 w-6 text-electric/70 lg:block"
+          style={{ "--d": "8s", "--delay": "-2s" }}
+        />
+        <Network
+          className="sv-float absolute left-[12%] top-[48%] hidden h-6 w-6 text-cyan/50 lg:block"
+          style={{ "--d": "9s", "--delay": "-4s" }}
+        />
+        <Sparkles className="sv-twinkle absolute right-[34%] top-[8%] h-5 w-5 text-amber-200/80" />
+        {/* particles */}
+        {PARTICLES.map((p, i) => (
+          <span
+            key={i}
+            className="sv-rise absolute rounded-full bg-white/70"
+            style={{
+              left: p.left,
+              top: p.top,
+              width: p.size,
+              height: p.size,
+              "--d": `${p.d}s`,
+              "--delay": `${p.delay}s`,
+            }}
+          />
+        ))}
       </motion.div>
 
-      {/* journey tracker */}
-      <div className="absolute inset-x-3 top-3 z-20 sm:inset-x-4 sm:top-4">
-        <ol className="flex items-center rounded-full border border-white/15 bg-[#05070C]/55 px-3 py-2 backdrop-blur-md">
-          {STAGES.map((s, i) => {
-            const Icon = s.icon;
-            const done = i <= stage;
-            return (
-              <li
-                key={s.label}
-                className={`flex items-center gap-1.5 ${i < STAGES.length - 1 ? "flex-1" : ""}`}
+      {/* brand + copy */}
+      <div className="relative z-10 flex items-start justify-between p-4 sm:p-6 lg:block lg:p-12">
+        <BrandMark />
+        <div className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md lg:hidden">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={msg}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.3 }}
+              className="block"
+            >
+              {MESSAGES[msg]}
+            </motion.span>
+          </AnimatePresence>
+        </div>
+
+        <div className="hidden lg:block">
+          <h2 className="mt-14 max-w-xl text-5xl font-extrabold leading-[1.08] tracking-tight text-white xl:text-6xl">
+            {HEADLINE.map((w, i) => (
+              <motion.span
+                key={w}
+                initial={
+                  reduce ? false : { opacity: 0, y: 28, filter: "blur(10px)" }
+                }
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                transition={{
+                  duration: 0.7,
+                  delay: 0.2 + i * 0.18,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className={`mr-3 inline-block ${i === 2 ? "bg-gradient-to-r from-cyan to-electric bg-clip-text text-transparent" : ""}`}
               >
-                <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors duration-500 ${
-                    done
-                      ? "bg-cyan text-[#05070C]"
-                      : "bg-white/10 text-white/50"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-                <span
-                  className={`hidden text-[11px] font-semibold transition-colors duration-500 min-[380px]:inline sm:text-xs ${
-                    done ? "text-white" : "text-white/45"
-                  }`}
-                >
-                  {s.label}
-                </span>
-                {i < STAGES.length - 1 && (
-                  <span className="relative mx-1 h-px flex-1 overflow-hidden bg-white/15">
-                    <motion.span
-                      className="absolute inset-y-0 left-0 bg-cyan"
-                      animate={{ width: i < stage ? "100%" : "0%" }}
-                      transition={{ duration: 0.7 }}
-                    />
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+                {w}
+              </motion.span>
+            ))}
+          </h2>
+          <motion.p
+            initial={reduce ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.9 }}
+            className="mt-5 max-w-lg text-base leading-relaxed text-white/70"
+          >
+            Empowering students, professionals and businesses through
+            technology, innovation and continuous learning.
+          </motion.p>
+          <motion.div
+            initial={reduce ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 1.1 }}
+            className="mt-6 inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-4 text-sm font-semibold text-white backdrop-blur-md"
+          >
+            <span className="h-2 w-2 rounded-full bg-cyan shadow-[0_0_10px_#00AFC4]" />
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={msg}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.35 }}
+              >
+                {MESSAGES[msg]}
+              </motion.span>
+            </AnimatePresence>
+          </motion.div>
+        </div>
       </div>
 
-      {/* floating glass cards — large screens only */}
+      {/* animated code snippet card */}
       <motion.div
         style={{ x: cardsX }}
-        className="pointer-events-none absolute inset-0 z-10 hidden lg:block"
+        className="absolute right-10 top-12 z-10 hidden xl:block"
       >
-        <GlassCard reduce={reduce} className="left-4 top-[18%] w-52 p-3">
+        <div
+          className="sv-float rounded-2xl border border-white/15 bg-[#05070C]/60 p-3 shadow-2xl shadow-black/40 backdrop-blur-md"
+          style={{ "--d": "7s" }}
+        >
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-red-400" />
             <span className="h-2 w-2 rounded-full bg-amber-300" />
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            <span className="ml-1 text-[10px] font-semibold text-white/50">
-              project.js
-            </span>
           </div>
-          <pre className="mt-2 min-h-[3.75rem] whitespace-pre font-mono text-[11px] leading-5 text-cyan">
+          <pre className="mt-2 min-h-[4.5rem] whitespace-pre font-mono text-[11px] leading-[1.35rem] text-cyan">
             {typed}
             <span className="ml-0.5 inline-block h-3 w-1.5 translate-y-0.5 animate-pulse bg-cyan" />
           </pre>
-        </GlassCard>
-
-        <GlassCard
-          reduce={reduce}
-          floatDelay={1}
-          className="right-4 top-[30%] flex items-center gap-3 p-3"
-        >
-          <svg
-            viewBox="0 0 56 56"
-            className="h-12 w-12 -rotate-90"
-            aria-hidden="true"
-          >
-            <circle
-              cx="28"
-              cy="28"
-              r="22"
-              fill="none"
-              stroke="#fff"
-              strokeOpacity="0.12"
-              strokeWidth="6"
-            />
-            <motion.circle
-              cx="28"
-              cy="28"
-              r="22"
-              fill="none"
-              stroke="#00AFC4"
-              strokeWidth="6"
-              strokeLinecap="round"
-              strokeDasharray="138.2"
-              initial={{ strokeDashoffset: reduce ? 30 : 138.2 }}
-              animate={{ strokeDashoffset: 30 }}
-              transition={{
-                duration: 2.6,
-                ease: "easeOut",
-                repeat: reduce ? 0 : Infinity,
-                repeatType: "reverse",
-                repeatDelay: 1.4,
-              }}
-            />
-          </svg>
-          <div>
-            <p className="text-lg font-extrabold leading-none text-white">
-              78%
-            </p>
-            <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-white/55">
-              Course progress
-            </p>
-          </div>
-        </GlassCard>
-
-        <GlassCard
-          reduce={reduce}
-          floatDelay={2}
-          className="bottom-[30%] left-8 flex items-center gap-2.5 overflow-hidden p-3"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-electric/30 text-cyan">
-            <Award className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-xs font-bold text-white">Verified Certificate</p>
-            <p className="flex items-center gap-1 text-[10px] text-emerald-300">
-              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-              QR-verified
-            </p>
-          </div>
-          {!reduce && (
-            <motion.span
-              aria-hidden="true"
-              className="absolute inset-y-0 w-10 -skew-x-12 bg-white/15"
-              initial={{ x: -80 }}
-              animate={{ x: 240 }}
-              transition={{
-                duration: 2.4,
-                repeat: Infinity,
-                repeatDelay: 3.5,
-                ease: "easeInOut",
-              }}
-            />
-          )}
-        </GlassCard>
+        </div>
       </motion.div>
 
-      {/* notification chip */}
-      <div className="absolute bottom-3 right-3 z-20 hidden sm:block">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={noteIndex}
-            initial={reduce ? false : { opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={reduce ? undefined : { opacity: 0, x: -24 }}
-            transition={{ duration: 0.4 }}
-            className="flex items-center gap-2 rounded-full border border-white/20 bg-[#05070C]/70 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md"
-          >
-            <Bell className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
-            <span>{NOTIFICATIONS[noteIndex]}</span>
-          </motion.div>
-        </AnimatePresence>
-      </div>
+      {/* characters + floating cards */}
+      <motion.div
+        style={{ x: sceneX }}
+        className="absolute inset-x-0 bottom-0 h-[78%] lg:h-[52%]"
+      >
+        <CharacterScene reduce={reduce} />
+      </motion.div>
+
+      <motion.div
+        style={{ x: cardsX }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 hidden h-[52%] lg:block"
+      >
+        <div className="relative mx-auto h-full w-full max-w-[760px]">
+          {CARDS.map(({ label, icon: Icon, pos, delay }) => (
+            <div
+              key={label}
+              className={`sv-float absolute ${pos} flex items-center gap-2 rounded-2xl border border-white/20 bg-white/[0.09] px-3.5 py-2 text-xs font-semibold text-white shadow-xl shadow-black/30 backdrop-blur-md`}
+              style={{ "--d": `${6 + delay}s`, "--delay": `${-delay}s` }}
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-electric/60 to-cyan/60">
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <span>{label}</span>
+            </div>
+          ))}
+        </div>
+      </motion.div>
     </div>
   );
 }
 
+/* ════════════════════════════════════════════════════════════
+   FLOATING-LABEL INPUT
+   ════════════════════════════════════════════════════════════ */
+function FloatField({ id, label, icon: Icon, error, right, ...props }) {
+  return (
+    <div>
+      <div
+        className={`rounded-xl p-px transition-all duration-300 ${
+          error
+            ? "bg-red-500/70"
+            : "bg-white/15 focus-within:bg-gradient-to-r focus-within:from-electric focus-within:to-cyan focus-within:shadow-[0_0_0_4px_rgba(82,107,255,0.15)]"
+        }`}
+      >
+        <div className="relative rounded-[11px] bg-[#070B16]">
+          <Icon
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40"
+            aria-hidden="true"
+          />
+          <input
+            id={id}
+            placeholder=" "
+            aria-invalid={!!error}
+            aria-describedby={error ? `${id}-err` : undefined}
+            className="peer h-[3.4rem] w-full rounded-[11px] bg-transparent pb-1.5 pl-10 pr-11 pt-5 text-base text-white outline-none sm:text-sm"
+            {...props}
+          />
+          <label
+            htmlFor={id}
+            className="pointer-events-none absolute left-10 top-1/2 -translate-y-1/2 text-sm text-white/45 transition-all duration-200 peer-focus:top-3 peer-focus:text-[10px] peer-focus:font-semibold peer-focus:uppercase peer-focus:tracking-wider peer-focus:text-cyan peer-[:not(:placeholder-shown)]:top-3 peer-[:not(:placeholder-shown)]:text-[10px] peer-[:not(:placeholder-shown)]:font-semibold peer-[:not(:placeholder-shown)]:uppercase peer-[:not(:placeholder-shown)]:tracking-wider"
+          >
+            {label}
+          </label>
+          {right}
+        </div>
+      </div>
+      <AnimatePresence initial={false}>
+        {error && (
+          <motion.p
+            id={`${id}-err`}
+            role="alert"
+            initial={{ opacity: 0, height: 0, y: -4 }}
+            animate={{ opacity: 1, height: "auto", y: 0 }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden pt-1.5 text-xs text-red-400"
+          >
+            {error}
+          </motion.p>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function GradientButton({ loading, disabled, children, loadingText }) {
+  return (
+    <motion.button
+      type="submit"
+      disabled={disabled || loading}
+      whileHover={disabled || loading ? undefined : { scale: 1.02 }}
+      whileTap={disabled || loading ? undefined : { scale: 0.98 }}
+      className="group relative flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-electric via-[#3F7BFF] to-cyan bg-[length:200%_100%] bg-left text-sm font-bold text-white shadow-lg shadow-electric/30 transition-[background-position,box-shadow,opacity] duration-500 hover:bg-right hover:shadow-electric/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070C] disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      {loading ? (
+        <>
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span>{loadingText}</span>
+        </>
+      ) : (
+        children
+      )}
+    </motion.button>
+  );
+}
+
+/* ════════════════════════════════════════════════════════════
+   PAGE — authentication logic is unchanged
+   ════════════════════════════════════════════════════════════ */
 export default function Login() {
   useSeo("Portal Login", "Sign in to your SRAVORA Technologies account.");
   const { user, loading, login, verifyLoginOtp, resendLoginOtp } = useAuth();
   const navigate = useNavigate();
-  const reduce = useReducedMotion();
+  const reduce = !!useReducedMotion();
 
   const [step, setStep] = useState("credentials"); // "credentials" | "otp"
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   const [otpEmail, setOtpEmail] = useState("");
   const [challengeToken, setChallengeToken] = useState("");
@@ -835,10 +1207,13 @@ export default function Login() {
     setError("");
     setInfo("");
 
-    if (!email.trim() || !password) {
-      setError("Please enter your email and password.");
-      return;
-    }
+    const errs = {};
+    if (!email.trim()) errs.email = "Please enter your email address.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+      errs.email = "Please enter a valid email address.";
+    if (!password) errs.password = "Please enter your password.";
+    setFieldErrors(errs);
+    if (Object.keys(errs).length) return;
 
     setSubmitting(true);
     try {
@@ -913,187 +1288,139 @@ export default function Login() {
     setInfo("");
   };
 
+  const clearField = (field) => {
+    if (fieldErrors[field])
+      setFieldErrors((p) => ({ ...p, [field]: undefined }));
+  };
+
+  const errorBox = error && (
+    <motion.p
+      role="alert"
+      initial={{ opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200"
+    >
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+      <span>{error}</span>
+    </motion.p>
+  );
+
   return (
-    <section className="relative flex min-h-[calc(100vh-12rem)] items-center overflow-hidden bg-[#05070C] py-10 text-white sm:py-16">
-      {/* ambient background */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-[0.05]"
-        style={{
-          backgroundImage:
-            "linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)",
-          backgroundSize: "54px 54px",
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-24 top-1/4 h-80 w-80 rounded-full bg-electric/20 blur-[120px]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-cyan/15 blur-[110px]"
-      />
+    <section className="flex min-h-screen flex-col bg-[#05070C] text-white lg:flex-row">
+      <style>{css}</style>
 
-      <div className="container-x relative grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
-        {/* ───────── Animated campus-to-career scene ───────── */}
-        <motion.div
-          initial={reduce ? false : { opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="min-w-0 lg:order-1"
-        >
-          <div className="hidden lg:block">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
-              SRAVORA Technologies
-            </p>
-            <h2 className="mt-2 text-4xl font-extrabold leading-tight text-white">
-              From campus to <span className="text-cyan">career.</span>
-            </h2>
-            <p className="mt-3 max-w-md text-base text-white/65">
-              Learn, build and ship real projects. Sign in to continue your
-              journey right where you left off.
-            </p>
-          </div>
+      <HeroPanel reduce={reduce} />
 
-          <div className="relative mx-auto h-56 w-full max-w-xl sm:h-72 lg:mt-8 lg:h-auto lg:max-w-none lg:aspect-[4/3]">
-            <div
-              aria-hidden="true"
-              className="absolute -inset-1 rounded-[1.75rem] bg-gradient-to-br from-electric/40 via-transparent to-cyan/40 opacity-70 blur-xl"
-            />
-            <div className="relative h-full overflow-hidden rounded-3xl border border-white/15 shadow-2xl shadow-black/70">
-              <CampusCareerScene reduce={!!reduce} />
-            </div>
-          </div>
-        </motion.div>
+      {/* ───────── Login card ───────── */}
+      <div className="relative z-10 -mt-6 flex flex-1 items-center justify-center rounded-t-[2rem] bg-[#05070C] px-5 pb-10 pt-8 sm:px-8 lg:mt-0 lg:w-[45%] lg:rounded-none lg:px-12 lg:py-12">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-0 top-1/4 h-72 w-72 rounded-full bg-electric/10 blur-[110px]"
+        />
 
-        {/* ───────── Login card ───────── */}
         <motion.div
           initial={reduce ? false : { opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-          className="flex min-w-0 justify-center lg:order-2"
+          transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+          className="relative w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-2xl shadow-black/60 backdrop-blur-xl sm:p-9"
         >
-          <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0A0F1C]/95 p-5 shadow-2xl shadow-black/80 backdrop-blur-xl min-[400px]:p-7 sm:p-9">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-electric/15 text-cyan">
-                {step === "otp" ? (
-                  <MailCheck className="h-5 w-5" aria-hidden="true" />
-                ) : (
-                  <Lock className="h-5 w-5" aria-hidden="true" />
-                )}
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
-                  SRAVORA Portal
-                </p>
-                <h1 className="text-2xl font-extrabold text-white">
-                  {step === "otp" ? "Verify OTP" : "Sign in"}
-                </h1>
-              </div>
-            </div>
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-electric/80 to-transparent"
+          />
 
-            <p className="mt-3 text-sm text-white/60">
-              {step === "otp"
-                ? "Enter the 6-digit security code sent to your email address."
-                : "Access your Student, Employee, Admin, or Super Admin dashboard."}
-            </p>
+          <BrandMark className="hidden lg:inline-flex" />
+          <h1 className="text-3xl font-extrabold tracking-tight text-white lg:mt-7">
+            {step === "otp" ? "Verify your identity" : "Welcome back"}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-white/60">
+            {step === "otp"
+              ? "Enter the 6-digit security code we sent to your email address."
+              : "Sign in to your Student, Employee, Admin or Super Admin dashboard."}
+          </p>
 
+          <AnimatePresence mode="wait" initial={false}>
             {step === "credentials" ? (
-              <form
+              <motion.form
+                key="credentials"
+                initial={reduce ? false : { opacity: 0, x: -16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduce ? undefined : { opacity: 0, x: -16 }}
+                transition={{ duration: 0.25 }}
                 onSubmit={handleCredentialsSubmit}
                 noValidate
-                className="mt-6 space-y-4"
+                className="mt-7 space-y-4"
               >
-                <div>
-                  <label
-                    htmlFor="login-email"
-                    className="text-sm font-semibold text-white"
-                  >
-                    Email address
-                  </label>
-                  <input
-                    id="login-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@sravora.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className={inputClass}
-                  />
-                </div>
+                <FloatField
+                  id="login-email"
+                  label="Email address"
+                  icon={Mail}
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  error={fieldErrors.email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearField("email");
+                  }}
+                />
 
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="login-password"
-                      className="text-sm font-semibold text-white"
-                    >
-                      Password
-                    </label>
+                  <FloatField
+                    id="login-password"
+                    label="Password"
+                    icon={KeyRound}
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    error={fieldErrors.password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearField("password");
+                    }}
+                    right={
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        aria-label={
+                          showPassword ? "Hide password" : "Show password"
+                        }
+                        className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-white/45 transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    }
+                  />
+                  <div className="mt-2 text-right">
                     <Link
                       to="/forgot-password"
-                      className="text-xs font-semibold text-cyan hover:underline"
+                      className="text-xs font-semibold text-cyan transition hover:underline"
                     >
                       Forgot password?
                     </Link>
                   </div>
-                  <div className="relative">
-                    <input
-                      id="login-password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      placeholder="Enter your password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className={`${inputClass} pr-11`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={
-                        showPassword ? "Hide password" : "Show password"
-                      }
-                      className="absolute right-1.5 top-[54%] flex h-9 w-9 -translate-y-1/2 items-center justify-center text-white/45 hover:text-white"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
                 </div>
 
-                {error && (
-                  <p
-                    role="alert"
-                    className="flex gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200"
-                  >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{error}</span>
-                  </p>
-                )}
+                {errorBox}
 
-                <Button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full disabled:opacity-60"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Verifying…</span>
-                    </>
-                  ) : (
-                    <span>Continue</span>
-                  )}
-                </Button>
-              </form>
+                <GradientButton loading={submitting} loadingText="Verifying…">
+                  <span>Sign In</span>
+                </GradientButton>
+              </motion.form>
             ) : (
-              <form
+              <motion.form
+                key="otp"
+                initial={reduce ? false : { opacity: 0, x: 16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduce ? undefined : { opacity: 0, x: 16 }}
+                transition={{ duration: 0.25 }}
                 onSubmit={handleOtpSubmit}
                 noValidate
-                className="mt-6 space-y-4"
+                className="mt-7 space-y-4"
               >
                 {info && (
                   <p
@@ -1110,66 +1437,56 @@ export default function Login() {
                 <div>
                   <label
                     htmlFor="login-otp"
-                    className="text-sm font-semibold text-white"
+                    className="flex items-center gap-2 text-sm font-semibold text-white"
                   >
+                    <MailCheck
+                      className="h-4 w-4 text-cyan"
+                      aria-hidden="true"
+                    />
                     6-Digit Verification OTP
                   </label>
-                  <input
-                    id="login-otp"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    autoFocus
-                    placeholder="000000"
-                    value={otp}
-                    onChange={(e) =>
-                      setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-                    }
-                    className={`${inputClass} text-center font-mono text-xl font-extrabold tracking-[0.4em] sm:tracking-[0.5em]`}
-                  />
+                  <div className="mt-2 rounded-xl bg-white/15 p-px transition focus-within:bg-gradient-to-r focus-within:from-electric focus-within:to-cyan focus-within:shadow-[0_0_0_4px_rgba(82,107,255,0.15)]">
+                    <input
+                      id="login-otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      autoFocus
+                      placeholder="000000"
+                      value={otp}
+                      onChange={(e) =>
+                        setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                      }
+                      className="h-14 w-full rounded-[11px] bg-[#070B16] text-center font-mono text-2xl font-extrabold tracking-[0.4em] text-white outline-none placeholder:text-white/20 sm:tracking-[0.5em]"
+                    />
+                  </div>
                 </div>
 
-                {error && (
-                  <p
-                    role="alert"
-                    className="flex gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200"
-                  >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{error}</span>
-                  </p>
-                )}
+                {errorBox}
 
-                <Button
-                  type="submit"
-                  disabled={submitting || otp.length !== 6}
-                  className="w-full disabled:opacity-60"
+                <GradientButton
+                  loading={submitting}
+                  disabled={otp.length !== 6}
+                  loadingText="Verifying OTP…"
                 >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Verifying OTP…</span>
-                    </>
-                  ) : (
-                    <span>Verify &amp; Sign in</span>
-                  )}
-                </Button>
+                  <span>Verify &amp; Sign In</span>
+                </GradientButton>
 
                 <div className="flex items-center justify-between gap-3 pt-1 text-xs">
                   <button
                     type="button"
                     onClick={handleBackToLogin}
-                    className="inline-flex items-center gap-1 py-2 font-semibold text-white/60 hover:text-white"
+                    className="inline-flex items-center gap-1 py-2 font-semibold text-white/60 transition hover:text-white"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     <span>Back</span>
                   </button>
-
                   <button
                     type="button"
                     onClick={handleResendOtp}
                     disabled={resendCooldown > 0 || resending}
-                    className="inline-flex items-center gap-1.5 py-2 font-semibold text-cyan hover:underline disabled:cursor-not-allowed disabled:text-white/40 disabled:no-underline"
+                    className="inline-flex items-center gap-1.5 py-2 font-semibold text-cyan transition hover:underline disabled:cursor-not-allowed disabled:text-white/40 disabled:no-underline"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 ${resending ? "animate-spin" : ""}`}
@@ -1183,9 +1500,13 @@ export default function Login() {
                     </span>
                   </button>
                 </div>
-              </form>
+              </motion.form>
             )}
-          </div>
+          </AnimatePresence>
+
+          <p className="mt-7 text-center text-[11px] text-white/35">
+            Protected by secure sign-in and one-time verification.
+          </p>
         </motion.div>
       </div>
     </section>
