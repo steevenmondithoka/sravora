@@ -33,6 +33,7 @@ import {
   EntranceCurtain,
   NetworkCanvas,
   OtpBoxes,
+  PlayableCat,
   ShineButton,
   SuccessCelebration,
   TiltCard,
@@ -154,7 +155,7 @@ function BrandMark({ className = "" }) {
           </span>
         </span>
       ) : (
-        <span className="inline-flex items-center rounded-xl bg-black px-2.5 py-1.5 shadow-lg shadow-black/30">
+        <span className="inline-flex items-center rounded-xl bg-white px-2.5 py-1.5 shadow-lg shadow-black/30">
           <img
             src={LOGO_SRC}
             alt="SRAVORA Technologies"
@@ -1130,6 +1131,9 @@ function HeroPanel({ reduce }) {
           </div>
         </motion.div>
       </motion.div>
+
+      {/* playable cat */}
+      <PlayableCat reduce={reduce} />
     </div>
   );
 }
