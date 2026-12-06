@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
+import BrandLoader from "../components/ui/BrandLoader.jsx";
 import Home from "../pages/Home.jsx";
 import NotFound from "../pages/NotFound.jsx";
 import ProtectedRoute from "../components/auth/ProtectedRoute.jsx";
@@ -29,13 +30,7 @@ const SuperAdminDashboard = lazy(
 
 export default function AppRoutes() {
   return (
-    <Suspense
-      fallback={
-        <div role="status" className="container-x section text-white/60">
-          Loading…
-        </div>
-      }
-    >
+    <Suspense fallback={<BrandLoader fullscreen />}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/about" element={<About />} />

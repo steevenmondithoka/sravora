@@ -6,6 +6,7 @@ import {
   useMotionValue,
   useSpring,
 } from "framer-motion";
+import BrandLoader from "../ui/BrandLoader.jsx";
 
 /* Put this file at: src/components/login/LoginFX.jsx
    Pure UI helpers — no auth or backend logic lives here. */
@@ -14,10 +15,12 @@ const fxCss = `
 @keyframes fx-beam{from{transform:translate(-50%,-50%) rotate(0deg)}to{transform:translate(-50%,-50%) rotate(360deg)}}
 @keyframes fx-ring{to{transform:rotate(360deg)}}
 @keyframes fx-ripple{from{transform:scale(0);opacity:.45}to{transform:scale(1);opacity:0}}
+@keyframes fx-shimmer{0%{background-position:120% 0}100%{background-position:-120% 0}}
+.fx-shimmer{background-image:linear-gradient(100deg,#fff 0%,#fff 38%,#7DD3FC 50%,#fff 62%,#fff 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:fx-shimmer 5.5s linear infinite}
 .fx-beam{animation:fx-beam 7s linear infinite}
 .fx-ring{animation:fx-ring 1.1s linear infinite}
 .fx-ripple{animation:fx-ripple .65s ease-out forwards}
-@media (prefers-reduced-motion:reduce){.fx-beam,.fx-ring,.fx-ripple{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.fx-beam,.fx-ring,.fx-ripple,.fx-shimmer{animation:none!important}}
 `;
 
 /* ════════════════════════════════════════════════════════════
@@ -26,7 +29,7 @@ const fxCss = `
 export function EntranceCurtain({ reduce }) {
   const [done, setDone] = useState(!!reduce);
   useEffect(() => {
-    const t = setTimeout(() => setDone(true), 1500);
+    const t = setTimeout(() => setDone(true), 1200);
     return () => clearTimeout(t);
   }, []);
   return (
@@ -42,17 +45,7 @@ export function EntranceCurtain({ reduce }) {
             transition={{ duration: 0.7, ease: [0.76, 0, 0.24, 1] }}
             className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center bg-[#05070C]"
           >
-            <div className="relative flex h-20 w-20 items-center justify-center">
-              <span className="fx-ring absolute inset-0 rounded-full border-2 border-transparent border-t-cyan border-r-electric" />
-              <motion.span
-                initial={{ scale: 0.6, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.5, ease: "easeOut" }}
-                className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-electric to-cyan text-xl font-black text-white shadow-lg shadow-electric/40"
-              >
-                S
-              </motion.span>
-            </div>
+            <BrandLoader bare label="Opening secure sign-in…" />
           </motion.div>
         )}
       </AnimatePresence>
@@ -77,6 +70,7 @@ export function NetworkCanvas({ reduce }) {
     let h = 0;
     let raf = 0;
     let nodes = [];
+    const pulses = [];
 
     const build = () => {
       const r = parent.getBoundingClientRect();
@@ -100,6 +94,27 @@ export function NetworkCanvas({ reduce }) {
 
     const draw = () => {
       ctx.clearRect(0, 0, w, h);
+
+      for (let k = pulses.length - 1; k >= 0; k -= 1) {
+        const p = pulses[k];
+        p.r += 5;
+        if (p.r > 300) {
+          pulses.splice(k, 1);
+          continue;
+        }
+        ctx.strokeStyle = `rgba(0,175,196,${0.55 * (1 - p.r / 300)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let n = 0; n < nodes.length; n += 1) {
+          const d = Math.hypot(nodes[n].x - p.x, nodes[n].y - p.y);
+          if (Math.abs(d - p.r) < 18 && d > 1) {
+            nodes[n].x += ((nodes[n].x - p.x) / d) * 4;
+            nodes[n].y += ((nodes[n].y - p.y) / d) * 4;
+          }
+        }
+      }
 
       if (mouse.x > -999) {
         const g = ctx.createRadialGradient(
@@ -177,6 +192,14 @@ export function NetworkCanvas({ reduce }) {
       mouse.x = e.clientX - r.left;
       mouse.y = e.clientY - r.top;
     };
+    const onDown = (e) => {
+      if (reduce) return;
+      const r = canvas.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      if (x < 0 || y < 0 || x > r.width || y > r.height) return;
+      pulses.push({ x, y, r: 0 });
+    };
     const onLeave = () => {
       mouse.x = -9999;
       mouse.y = -9999;
@@ -194,6 +217,7 @@ export function NetworkCanvas({ reduce }) {
     });
     ro.observe(parent);
     window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerdown", onDown, { passive: true });
     document.addEventListener("pointerleave", onLeave);
     document.addEventListener("visibilitychange", onVisibility);
 
@@ -201,6 +225,7 @@ export function NetworkCanvas({ reduce }) {
       cancelAnimationFrame(raf);
       ro.disconnect();
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onDown);
       document.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
     };
@@ -436,5 +461,213 @@ export function ShineButton({ loading, disabled, children, loadingText }) {
         )}
       </span>
     </motion.button>
+  );
+}
+
+/* ════════════════════════════════════════════════════════════
+   6. TYPING EMOJI — shows only while the password is being typed
+   ════════════════════════════════════════════════════════════ */
+export function TypingEmoji({ show, peek }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute right-12 top-1/2 -translate-y-1/2"
+    >
+      <AnimatePresence>
+        {show && (
+          <motion.span
+            key={peek ? "peek" : "hide"}
+            initial={{ scale: 0, rotate: -25, opacity: 0, y: 6 }}
+            animate={{ scale: 1, rotate: 0, opacity: 1, y: 0 }}
+            exit={{ scale: 0, opacity: 0, y: -6 }}
+            transition={{ type: "spring", stiffness: 420, damping: 18 }}
+            className="block select-none text-xl leading-none"
+          >
+            {peek ? "👀" : "🙈"}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </span>
+  );
+}
+
+/* ════════════════════════════════════════════════════════════
+   7. SUCCESS CELEBRATION — full-screen moment after sign-in
+   ════════════════════════════════════════════════════════════ */
+const CONFETTI = Array.from({ length: 44 }, (_, i) => {
+  const a = (i / 44) * Math.PI * 2 + (i % 3) * 0.15;
+  const dist = 150 + ((i * 53) % 150);
+  return {
+    dx: Math.cos(a) * dist,
+    dy: Math.sin(a) * dist - 30,
+    rot: ((i * 97) % 720) - 360,
+    c: ["#526BFF", "#00AFC4", "#FBBF24", "#F472B6", "#FFFFFF", "#2DD4BF"][
+      i % 6
+    ],
+    w: i % 3 === 0 ? 8 : 5,
+    h: i % 3 === 0 ? 8 : 12,
+    round: i % 3 === 0,
+    d: 1.3 + (i % 5) * 0.12,
+  };
+});
+
+export function SuccessCelebration({
+  show,
+  name,
+  role,
+  duration = 2600,
+  reduce,
+}) {
+  const first = name ? String(name).trim().split(/\s+/)[0] : "";
+  const roleText =
+    typeof role === "string" && role
+      ? role.replace(/[_-]+/g, " ").toLowerCase()
+      : "";
+
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.div
+          key="success"
+          role="status"
+          aria-live="polite"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.4 }}
+          className="fixed inset-0 z-[110] flex items-center justify-center overflow-hidden bg-[#05070C]/95 px-6 backdrop-blur-xl"
+        >
+          <div
+            aria-hidden="true"
+            className="absolute left-1/2 top-1/2 h-[28rem] w-[28rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-electric/25 blur-[120px]"
+          />
+
+          <div className="relative flex flex-col items-center text-center">
+            {/* badge + rings + confetti */}
+            <div className="relative flex h-24 w-24 items-center justify-center">
+              {!reduce &&
+                [0, 1, 2].map((i) => (
+                  <motion.span
+                    key={i}
+                    aria-hidden="true"
+                    className="absolute h-24 w-24 rounded-full border border-cyan/50"
+                    initial={{ scale: 1, opacity: 0.6 }}
+                    animate={{ scale: 4.2, opacity: 0 }}
+                    transition={{
+                      duration: 1.8,
+                      delay: 0.2 + i * 0.35,
+                      ease: "easeOut",
+                      repeat: Infinity,
+                      repeatDelay: 0.2,
+                    }}
+                  />
+                ))}
+
+              {!reduce && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-1/2 top-1/2"
+                >
+                  {CONFETTI.map((p, i) => (
+                    <motion.span
+                      key={i}
+                      className="absolute block"
+                      style={{
+                        width: p.w,
+                        height: p.h,
+                        background: p.c,
+                        borderRadius: p.round ? 999 : 2,
+                      }}
+                      initial={{ x: 0, y: 0, scale: 0, opacity: 1, rotate: 0 }}
+                      animate={{
+                        x: p.dx,
+                        y: [0, p.dy, p.dy + 110],
+                        scale: [0, 1, 1],
+                        opacity: [1, 1, 0],
+                        rotate: p.rot,
+                      }}
+                      transition={{
+                        duration: p.d + 0.4,
+                        delay: 0.3,
+                        ease: "easeOut",
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+
+              <motion.div
+                initial={reduce ? false : { scale: 0, rotate: -90 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{
+                  type: "spring",
+                  stiffness: 200,
+                  damping: 14,
+                  delay: 0.1,
+                }}
+                className="relative flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-electric to-cyan shadow-[0_0_60px_rgba(0,175,196,0.55)]"
+              >
+                <svg
+                  viewBox="0 0 52 52"
+                  className="h-12 w-12"
+                  aria-hidden="true"
+                >
+                  <motion.path
+                    d="M14 27 L23 36 L39 17"
+                    fill="none"
+                    stroke="#fff"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    initial={reduce ? false : { pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ duration: 0.5, delay: 0.45, ease: "easeOut" }}
+                  />
+                </svg>
+              </motion.div>
+            </div>
+
+            <motion.h2
+              initial={reduce ? false : { opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.6,
+                delay: 0.6,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className="mt-8 text-3xl font-extrabold tracking-tight text-white sm:text-4xl"
+            >
+              {first ? `Welcome back, ${first}!` : "Welcome back!"}
+            </motion.h2>
+            <motion.p
+              initial={reduce ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.8 }}
+              className="mt-2 text-sm text-white/65"
+            >
+              {roleText
+                ? `Opening your ${roleText} dashboard…`
+                : "Opening your dashboard…"}
+            </motion.p>
+
+            <div
+              aria-hidden="true"
+              className="mt-8 h-1.5 w-56 overflow-hidden rounded-full bg-white/10"
+            >
+              <motion.div
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{
+                  duration: Math.max(duration - 400, 600) / 1000,
+                  delay: 0.3,
+                  ease: "linear",
+                }}
+                className="h-full origin-left rounded-full bg-gradient-to-r from-electric to-cyan"
+              />
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

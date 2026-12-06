@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import {
   AnimatePresence,
@@ -34,8 +34,11 @@ import {
   NetworkCanvas,
   OtpBoxes,
   ShineButton,
+  SuccessCelebration,
   TiltCard,
+  TypingEmoji,
 } from "../components/login/LoginFX.jsx";
+import { BRAND_LOGO_SRC } from "../components/ui/BrandLoader.jsx";
 
 /* ════════════════════════════════════════════════════════════
    STYLES (keyframes for floating elements, mesh gradient, particles)
@@ -52,8 +55,10 @@ const css = `
 .sv-mesh{animation:sv-mesh 22s ease infinite}
 .sv-twinkle{animation:sv-twinkle var(--d,3s) ease-in-out var(--delay,0s) infinite}
 .sv-rise{animation:sv-rise var(--d,8s) linear var(--delay,0s) infinite}
+@keyframes sv-shoot{0%{transform:rotate(30deg) translateX(0);opacity:0}4%{opacity:1}22%{transform:rotate(30deg) translateX(560px);opacity:0}100%{transform:rotate(30deg) translateX(560px);opacity:0}}
 .sv-dash{animation:sv-dash 3s linear infinite}
-@media (prefers-reduced-motion:reduce){.sv-float,.sv-drift,.sv-mesh,.sv-twinkle,.sv-rise,.sv-dash{animation:none!important}}
+.sv-shoot{position:absolute;width:110px;height:1.5px;background:linear-gradient(90deg,transparent,#fff);animation:sv-shoot var(--d,8s) ease-out var(--delay,0s) infinite;opacity:0}
+@media (prefers-reduced-motion:reduce){.sv-float,.sv-drift,.sv-mesh,.sv-twinkle,.sv-rise,.sv-dash,.sv-shoot{animation:none!important}}
 `;
 
 const MESSAGES = [
@@ -124,7 +129,7 @@ function useTypewriter(text, reduce) {
    If the file can't be loaded, a monogram is shown instead
    so the page never breaks.
    ════════════════════════════════════════════════════════════ */
-const LOGO_SRC = "/logo.png";
+const LOGO_SRC = BRAND_LOGO_SRC; // change the file name in components/ui/BrandLoader.jsx
 
 function BrandMark({ className = "" }) {
   const [failed, setFailed] = useState(false);
@@ -149,7 +154,7 @@ function BrandMark({ className = "" }) {
           </span>
         </span>
       ) : (
-        <span className="inline-flex items-center rounded-xl bg-grey px-2.5 py-1.5 shadow-lg shadow-black/30">
+        <span className="inline-flex items-center rounded-xl bg-black px-2.5 py-1.5 shadow-lg shadow-black/30">
           <img
             src={LOGO_SRC}
             alt="SRAVORA Technologies"
@@ -976,6 +981,19 @@ function HeroPanel({ reduce }) {
           style={{ "--d": "9s", "--delay": "-4s" }}
         />
         <Sparkles className="sv-twinkle absolute right-[34%] top-[8%] h-5 w-5 text-amber-200/80" />
+        {/* shooting stars */}
+        {[
+          ["6%", "8%", "8s", "0s"],
+          ["30%", "4%", "11s", "3s"],
+          ["12%", "26%", "9s", "6s"],
+          ["48%", "10%", "13s", "9s"],
+        ].map(([l, t, d, dl], i) => (
+          <span
+            key={i}
+            className="sv-shoot"
+            style={{ left: l, top: t, "--d": d, "--delay": dl }}
+          />
+        ))}
         {/* particles */}
         {PARTICLES.map((p, i) => (
           <span
@@ -1139,7 +1157,7 @@ function FloatField({ id, label, icon: Icon, error, right, ...props }) {
             placeholder=" "
             aria-invalid={!!error}
             aria-describedby={error ? `${id}-err` : undefined}
-            className="peer h-[3.4rem] w-full rounded-[11px] bg-transparent pb-1.5 pl-10 pr-11 pt-5 text-base text-white outline-none sm:text-sm"
+            className="peer h-[3.4rem] w-full rounded-[11px] bg-transparent pb-1.5 pl-10 pr-[4.75rem] pt-5 text-base text-white outline-none sm:text-sm"
             {...props}
           />
           <label
@@ -1194,15 +1212,48 @@ export default function Login() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
 
+  // frontend-only UI state: typing emoji + post-login celebration
+  const [pwTyping, setPwTyping] = useState(false);
+  const pwTimer = useRef(null);
+  const [celebrate, setCelebrate] = useState(null);
+  const holdRedirect = useRef(false);
+  const navTimer = useRef(null);
+  const SUCCESS_MS = 2600;
+
+  useEffect(
+    () => () => {
+      clearTimeout(pwTimer.current);
+      clearTimeout(navTimer.current);
+    },
+    [],
+  );
+
   useEffect(() => {
     if (resendCooldown <= 0) return undefined;
     const timer = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
     return () => clearTimeout(timer);
   }, [resendCooldown]);
 
-  if (!loading && user) {
+  if (!loading && user && !holdRedirect.current && !celebrate) {
     return <Navigate to={user.dashboardRoute || "/"} replace />;
   }
+
+  const bumpTyping = () => {
+    setPwTyping(true);
+    clearTimeout(pwTimer.current);
+    pwTimer.current = setTimeout(() => setPwTyping(false), 1400);
+  };
+
+  const celebrateAndGo = (u) => {
+    setCelebrate({
+      name: u?.name || u?.fullName || u?.firstName || "",
+      role: u?.role || "",
+    });
+    navTimer.current = setTimeout(
+      () => navigate(u?.dashboardRoute || "/", { replace: true }),
+      SUCCESS_MS,
+    );
+  };
 
   const handleCredentialsSubmit = async (e) => {
     e.preventDefault();
@@ -1218,9 +1269,11 @@ export default function Login() {
     if (Object.keys(errs).length) return;
 
     setSubmitting(true);
+    holdRedirect.current = true;
     try {
       const result = await login(email.trim(), password);
       if (result.otpRequired) {
+        holdRedirect.current = false;
         setOtpEmail(result.email);
         setChallengeToken(result.challengeToken);
         setOtp("");
@@ -1228,9 +1281,10 @@ export default function Login() {
         setInfo(`A 6-digit verification code was sent to ${result.email}.`);
         setStep("otp");
       } else {
-        navigate(result.user?.dashboardRoute || "/", { replace: true });
+        celebrateAndGo(result.user);
       }
     } catch (err) {
+      holdRedirect.current = false;
       setError(err.userMessage || "Invalid credentials. Please try again.");
     } finally {
       setSubmitting(false);
@@ -1249,14 +1303,16 @@ export default function Login() {
     }
 
     setSubmitting(true);
+    holdRedirect.current = true;
     try {
       const loggedInUser = await verifyLoginOtp(
         otpEmail,
         challengeToken,
         cleanedOtp,
       );
-      navigate(loggedInUser.dashboardRoute || "/", { replace: true });
+      celebrateAndGo(loggedInUser);
     } catch (err) {
+      holdRedirect.current = false;
       setError(err.userMessage || "Invalid or expired OTP. Please try again.");
     } finally {
       setSubmitting(false);
@@ -1317,12 +1373,37 @@ export default function Login() {
     <section className="flex min-h-[100dvh] flex-col bg-[#05070C] text-white lg:h-[100dvh] lg:flex-row lg:overflow-hidden">
       <style>{css}</style>
       <EntranceCurtain reduce={reduce} />
+      <SuccessCelebration
+        show={!!celebrate}
+        name={celebrate?.name}
+        role={celebrate?.role}
+        duration={SUCCESS_MS}
+        reduce={reduce}
+      />
 
       <HeroPanel reduce={reduce} />
 
       {/* ───────── Login card ───────── */}
-      <div className="relative z-10 -mt-6 flex flex-1 rounded-t-[2rem] bg-[#05070C] px-5 pb-6 pt-6 sm:px-8 lg:mt-0 lg:w-[45%] lg:overflow-y-auto lg:rounded-none lg:px-10 lg:py-6 xl:px-12">
+      <div className="relative z-10 -mt-6 flex flex-1 rounded-t-[2rem] bg-[#05070C] px-5 pb-6 pt-16 sm:px-8 lg:mt-0 lg:w-[45%] lg:overflow-y-auto lg:rounded-none lg:px-10 lg:py-6 xl:px-12">
         <NetworkCanvas reduce={reduce} />
+
+        <motion.div
+          initial={reduce ? false : { opacity: 0, x: 16 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.6, delay: 0.9 }}
+          className="absolute right-5 top-4 z-20 sm:right-8 lg:right-8 lg:top-6"
+        >
+          <Link
+            to="/"
+            className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-white/80 backdrop-blur-md transition hover:border-cyan/50 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+          >
+            <ArrowLeft
+              className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-x-1"
+              aria-hidden="true"
+            />
+            <span>Back to website</span>
+          </Link>
+        </motion.div>
         <div
           aria-hidden="true"
           className="pointer-events-none absolute right-0 top-1/4 h-72 w-72 rounded-full bg-electric/10 blur-[110px]"
@@ -1335,7 +1416,7 @@ export default function Login() {
           />
 
           <BrandMark className="hidden lg:inline-flex" />
-          <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:mt-5">
+          <h1 className="fx-shimmer text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:mt-5">
             {step === "otp" ? "Verify your identity" : "Welcome back"}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-white/60">
@@ -1382,22 +1463,30 @@ export default function Login() {
                     onChange={(e) => {
                       setPassword(e.target.value);
                       clearField("password");
+                      bumpTyping();
+                    }}
+                    onBlur={() => {
+                      clearTimeout(pwTimer.current);
+                      setPwTyping(false);
                     }}
                     right={
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        aria-label={
-                          showPassword ? "Hide password" : "Show password"
-                        }
-                        className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-white/45 transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
-                      >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </button>
+                      <>
+                        <TypingEmoji show={pwTyping} peek={showPassword} />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          aria-label={
+                            showPassword ? "Hide password" : "Show password"
+                          }
+                          className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-white/45 transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </>
                     }
                   />
                   <div className="mt-2 text-right">
