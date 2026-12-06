@@ -194,7 +194,7 @@ function BrandMark({ className = "" }) {
           </span>
         </span>
       ) : (
-        <span className="inline-flex items-center rounded-xl bg-white px-2.5 py-1.5 shadow-lg shadow-black/30">
+        <span className="inline-flex items-center rounded-xl bg-grey px-2.5 py-1.5 shadow-lg shadow-black/30">
           <img
             src={LOGO_SRC}
             alt="SRAVORA Technologies"
