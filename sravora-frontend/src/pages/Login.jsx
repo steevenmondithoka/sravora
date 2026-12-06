@@ -11,37 +11,28 @@ import {
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
   BookOpen,
   Braces,
-  Briefcase,
   CheckCircle2,
   Code2,
   Cpu,
   Eye,
   EyeOff,
-  GraduationCap,
   KeyRound,
   Lightbulb,
-  LifeBuoy,
   Loader2,
-  Lock,
   Mail,
   MailCheck,
   Network,
   RefreshCw,
-  ShieldCheck,
   Sparkles,
   TrendingUp,
-  UserCog,
 } from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
 /* ════════════════════════════════════════════════════════════
    STYLES (keyframes for floating elements, mesh gradient, particles)
-   The always-moving mesh background is switched off below 1024px:
-   it repaints a large layer every frame, which drains phone batteries.
    ════════════════════════════════════════════════════════════ */
 const css = `
 @keyframes sv-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
@@ -56,7 +47,6 @@ const css = `
 .sv-twinkle{animation:sv-twinkle var(--d,3s) ease-in-out var(--delay,0s) infinite}
 .sv-rise{animation:sv-rise var(--d,8s) linear var(--delay,0s) infinite}
 .sv-dash{animation:sv-dash 3s linear infinite}
-@media (max-width:1023px){.sv-mesh{animation:none}}
 @media (prefers-reduced-motion:reduce){.sv-float,.sv-drift,.sv-mesh,.sv-twinkle,.sv-rise,.sv-dash{animation:none!important}}
 `;
 
@@ -68,32 +58,6 @@ const MESSAGES = [
 ];
 
 const HEADLINE = ["Building", "Tomorrow,", "Today."];
-
-const ROLES = [
-  { label: "Student", icon: GraduationCap },
-  { label: "Employee", icon: Briefcase },
-  { label: "Admin", icon: UserCog },
-  { label: "Super Admin", icon: ShieldCheck },
-];
-
-const TRUST = [
-  { label: "Secure sign-in", icon: Lock },
-  { label: "OTP verification", icon: MailCheck },
-  { label: "Role-based access", icon: ShieldCheck },
-];
-
-const maskEmail = (value = "") => {
-  const [name, domain] = value.split("@");
-  if (!domain) return value;
-  return `${name.slice(0, 2)}${"•".repeat(Math.max(1, name.length - 2))}@${domain}`;
-};
-
-const getGreeting = () => {
-  const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
-};
 
 const CARDS = [
   { label: "Innovation", icon: Lightbulb, pos: "left-[3%] top-[2%]", delay: 0 },
@@ -118,21 +82,6 @@ const PARTICLES = Array.from({ length: 22 }, (_, i) => ({
 
 const CODE_SNIPPET =
   "const future = await build({\n  learn: true,\n  innovate: true,\n});";
-
-/* True when the viewport matches the query; updates on resize/rotate. */
-function useMediaQuery(query) {
-  const get = () =>
-    typeof window !== "undefined" && window.matchMedia(query).matches;
-  const [matches, setMatches] = useState(get);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const onChange = () => setMatches(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, [query]);
-  return matches;
-}
 
 function useTypewriter(text, reduce) {
   const [out, setOut] = useState(reduce ? text : "");
@@ -199,7 +148,7 @@ function BrandMark({ className = "" }) {
             src={LOGO_SRC}
             alt="SRAVORA Technologies"
             onError={() => setFailed(true)}
-            className="h-7 w-auto max-w-[8.5rem] object-contain sm:h-9 sm:max-w-[9.5rem]"
+            className="h-8 w-auto max-w-[9.5rem] object-contain sm:h-9"
           />
         </span>
       )}
@@ -731,15 +680,13 @@ function Walker({
   );
 }
 
-/* `fill` = crop the sides so the scene fills a short, wide phone banner. */
-function CharacterScene({ reduce, fill }) {
+function CharacterScene({ reduce }) {
   return (
     <svg
       viewBox="0 0 640 380"
-      preserveAspectRatio={fill ? "xMidYMax slice" : "xMidYMax meet"}
+      preserveAspectRatio="xMidYMax meet"
       className="h-full w-full"
       aria-hidden="true"
-      focusable="false"
     >
       <defs>
         {[
@@ -945,13 +892,11 @@ function CharacterScene({ reduce, fill }) {
 }
 
 /* ════════════════════════════════════════════════════════════
-   HERO PANEL
-   Desktop: full-height left column.
-   Mobile / tablet: a compact banner above the sign-in card.
+   HERO PANEL (left on desktop, compact banner on mobile)
    ════════════════════════════════════════════════════════════ */
-function HeroPanel({ reduce, isDesktop }) {
+function HeroPanel({ reduce }) {
   const [msg, setMsg] = useState(0);
-  const typed = useTypewriter(CODE_SNIPPET, reduce || !isDesktop);
+  const typed = useTypewriter(CODE_SNIPPET, reduce);
 
   useEffect(() => {
     if (reduce) return undefined;
@@ -966,18 +911,16 @@ function HeroPanel({ reduce, isDesktop }) {
   const cardsX = useTransform(smx, [-1, 1], [14, -14]);
 
   const onMove = (e) => {
-    if (reduce || !isDesktop) return;
+    if (reduce) return;
     const r = e.currentTarget.getBoundingClientRect();
     mx.set(((e.clientX - r.left) / r.width) * 2 - 1);
   };
-
-  const particles = isDesktop ? PARTICLES : PARTICLES.slice(0, 8);
 
   return (
     <div
       onMouseMove={onMove}
       onMouseLeave={() => mx.set(0)}
-      className="sv-mesh relative h-[32dvh] max-h-[17.5rem] min-h-[11.5rem] shrink-0 overflow-hidden sm:h-[30dvh] lg:flex lg:h-[100dvh] lg:max-h-none lg:w-[55%] lg:flex-col"
+      className="sv-mesh relative h-[27dvh] max-h-60 min-h-[168px] shrink-0 overflow-hidden lg:flex lg:h-[100dvh] lg:max-h-none lg:w-[55%] lg:flex-col"
       style={{
         backgroundImage:
           "linear-gradient(135deg,#060A1E,#0F1B52,#0A3A5C,#17135A,#060A1E)",
@@ -990,8 +933,8 @@ function HeroPanel({ reduce, isDesktop }) {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
       >
-        <div className="absolute -left-20 top-0 h-80 w-80 rounded-full bg-electric/35 blur-[90px] lg:blur-[110px]" />
-        <div className="absolute -right-10 bottom-10 h-72 w-72 rounded-full bg-cyan/25 blur-[90px] lg:blur-[110px]" />
+        <div className="absolute -left-20 top-0 h-80 w-80 rounded-full bg-electric/35 blur-[110px]" />
+        <div className="absolute -right-10 bottom-10 h-72 w-72 rounded-full bg-cyan/25 blur-[110px]" />
         <div
           className="absolute inset-0 opacity-[0.06]"
           style={{
@@ -1028,7 +971,7 @@ function HeroPanel({ reduce, isDesktop }) {
         />
         <Sparkles className="sv-twinkle absolute right-[34%] top-[8%] h-5 w-5 text-amber-200/80" />
         {/* particles */}
-        {particles.map((p, i) => (
+        {PARTICLES.map((p, i) => (
           <span
             key={i}
             className="sv-rise absolute rounded-full bg-white/70"
@@ -1045,9 +988,9 @@ function HeroPanel({ reduce, isDesktop }) {
       </motion.div>
 
       {/* brand + copy */}
-      <div className="relative z-10 flex items-start justify-between gap-3 p-4 sm:p-5 lg:block lg:shrink-0 lg:px-10 lg:pb-0 lg:pt-8 xl:px-12 xl:pt-10">
+      <div className="relative z-10 flex items-start justify-between p-4 sm:p-5 lg:block lg:shrink-0 lg:px-10 lg:pb-0 lg:pt-8 xl:px-12 xl:pt-10">
         <BrandMark />
-        <p className="max-w-[11.5rem] rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-center text-[11px] font-semibold text-white backdrop-blur-md sm:max-w-none sm:text-xs lg:hidden">
+        <div className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md lg:hidden">
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
               key={msg}
@@ -1060,11 +1003,10 @@ function HeroPanel({ reduce, isDesktop }) {
               {MESSAGES[msg]}
             </motion.span>
           </AnimatePresence>
-        </p>
+        </div>
 
         <div className="hidden lg:block">
-          {/* decorative marketing headline: a <p> so the page keeps a single <h1> */}
-          <p className="mt-6 max-w-xl text-4xl font-extrabold leading-[1.08] tracking-tight text-white xl:mt-10 xl:text-5xl 2xl:text-6xl">
+          <h2 className="mt-6 max-w-xl text-4xl font-extrabold leading-[1.08] tracking-tight text-white xl:mt-10 xl:text-5xl 2xl:text-6xl">
             {HEADLINE.map((w, i) => (
               <motion.span
                 key={w}
@@ -1082,7 +1024,7 @@ function HeroPanel({ reduce, isDesktop }) {
                 {w}
               </motion.span>
             ))}
-          </p>
+          </h2>
           <motion.p
             initial={reduce ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1096,7 +1038,7 @@ function HeroPanel({ reduce, isDesktop }) {
             initial={reduce ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 1.1 }}
-            className="mt-5 inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-4 text-sm font-semibold text-white backdrop-blur-md [@media(max-height:700px)]:!hidden"
+            className="mt-5 inline-flex h-10 [@media(max-height:700px)]:!hidden items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-4 text-sm font-semibold text-white backdrop-blur-md"
           >
             <span className="h-2 w-2 rounded-full bg-cyan shadow-[0_0_10px_#00AFC4]" />
             <AnimatePresence mode="wait" initial={false}>
@@ -1137,11 +1079,11 @@ function HeroPanel({ reduce, isDesktop }) {
 
       {/* characters + floating cards */}
       <motion.div
-        style={{ x: isDesktop ? sceneX : 0 }}
-        className="absolute inset-x-0 bottom-0 h-[70%] sm:h-[72%] lg:relative lg:z-0 lg:h-auto lg:min-h-0 lg:flex-1"
+        style={{ x: sceneX }}
+        className="absolute inset-x-0 bottom-0 h-[74%] lg:relative lg:z-0 lg:h-auto lg:min-h-0 lg:flex-1"
       >
         <div className="absolute inset-0">
-          <CharacterScene reduce={reduce} fill={!isDesktop} />
+          <CharacterScene reduce={reduce} />
         </div>
 
         <motion.div
@@ -1250,7 +1192,6 @@ export default function Login() {
   const { user, loading, login, verifyLoginOtp, resendLoginOtp } = useAuth();
   const navigate = useNavigate();
   const reduce = !!useReducedMotion();
-  const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   const [step, setStep] = useState("credentials"); // "credentials" | "otp"
   const [email, setEmail] = useState("");
@@ -1267,8 +1208,6 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
-  const [capsLock, setCapsLock] = useState(false);
-  const [otpFocused, setOtpFocused] = useState(false);
 
   useEffect(() => {
     if (resendCooldown <= 0) return undefined;
@@ -1378,7 +1317,7 @@ export default function Login() {
       animate={{ opacity: 1, y: 0 }}
       className="flex gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200"
     >
-      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>{error}</span>
     </motion.p>
   );
@@ -1387,384 +1326,205 @@ export default function Login() {
     <section className="flex min-h-[100dvh] flex-col bg-[#05070C] text-white lg:h-[100dvh] lg:flex-row lg:overflow-hidden">
       <style>{css}</style>
 
-      <HeroPanel reduce={reduce} isDesktop={isDesktop} />
+      <HeroPanel reduce={reduce} />
 
-      {/* ───────── Login panel ───────── */}
-      <div className="relative z-10 -mt-6 flex flex-1 flex-col rounded-t-[2rem] bg-[#05070C] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:mt-0 lg:w-[45%] lg:overflow-y-auto lg:rounded-none lg:px-10 lg:py-6 xl:px-14">
+      {/* ───────── Login card ───────── */}
+      <div className="relative z-10 -mt-6 flex flex-1 rounded-t-[2rem] bg-[#05070C] px-5 pb-6 pt-6 sm:px-8 lg:mt-0 lg:w-[45%] lg:overflow-y-auto lg:rounded-none lg:px-10 lg:py-6 xl:px-12">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute right-0 top-1/4 h-72 w-72 rounded-full bg-electric/10 blur-[110px]"
         />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-10 bottom-0 h-56 w-56 rounded-full bg-cyan/10 blur-[100px]"
-        />
-
-        {/* top bar */}
-        <div className="relative flex items-center justify-between text-xs">
-          <Link
-            to="/"
-            className="inline-flex min-h-[2.75rem] items-center gap-1.5 font-semibold text-white/60 transition hover:text-white sm:min-h-0 sm:py-1"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Back to website</span>
-          </Link>
-          <Link
-            to="/contact"
-            className="inline-flex min-h-[2.75rem] items-center gap-1.5 font-semibold text-white/60 transition hover:text-cyan sm:min-h-0 sm:py-1"
-          >
-            <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Need help?</span>
-          </Link>
-        </div>
 
         <motion.div
           initial={reduce ? false : { opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-          className="relative m-auto w-full max-w-md py-3 sm:py-4"
+          className="relative m-auto w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl shadow-black/60 backdrop-blur-xl sm:p-7 xl:p-9"
         >
-          <div className="relative rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl shadow-black/60 backdrop-blur-xl sm:p-7 xl:p-8">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-electric/80 to-transparent"
-            />
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-electric/80 to-transparent"
+          />
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
-                {getGreeting()}
-              </p>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                </span>
-                Secure portal
-              </span>
-            </div>
+          <BrandMark className="hidden lg:inline-flex" />
+          <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:mt-5">
+            {step === "otp" ? "Verify your identity" : "Welcome back"}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-white/60">
+            {step === "otp"
+              ? "Enter the 6-digit security code we sent to your email address."
+              : "Sign in to your Student, Employee, Admin or Super Admin dashboard."}
+          </p>
 
-            <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              {step === "otp" ? "Verify your identity" : "Welcome back"}
-            </h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-white/60">
-              {step === "otp" ? (
-                <>
-                  We sent a 6-digit code to{" "}
-                  <span className="break-all font-semibold text-white">
-                    {maskEmail(otpEmail)}
-                  </span>
-                </>
-              ) : (
-                "Sign in to continue to your SRAVORA dashboard."
-              )}
-            </p>
-
-            {step === "credentials" && (
-              <ul
-                className="mt-3 flex flex-wrap gap-1.5 [@media(max-height:720px)]:!hidden"
-                aria-label="Accounts that can sign in"
+          <AnimatePresence mode="wait" initial={false}>
+            {step === "credentials" ? (
+              <motion.form
+                key="credentials"
+                initial={reduce ? false : { opacity: 0, x: -16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduce ? undefined : { opacity: 0, x: -16 }}
+                transition={{ duration: 0.25 }}
+                onSubmit={handleCredentialsSubmit}
+                noValidate
+                className="mt-5 space-y-4"
               >
-                {ROLES.map(({ label, icon: Icon }) => (
-                  <li
-                    key={label}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-white/70"
-                  >
-                    <Icon className="h-3 w-3 text-cyan" aria-hidden="true" />
-                    {label}
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {step === "otp" && (
-              <ol
-                className="mt-4 flex items-center gap-2 text-[11px] font-semibold"
-                aria-label="Sign-in progress"
-              >
-                <li className="inline-flex items-center gap-1.5 text-cyan">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-cyan text-[#05070C]">
-                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                  </span>
-                  Password
-                </li>
-                <li
-                  aria-hidden="true"
-                  className="h-px flex-1 list-none bg-gradient-to-r from-cyan to-electric"
+                <FloatField
+                  id="login-email"
+                  label="Email address"
+                  icon={Mail}
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  error={fieldErrors.email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearField("email");
+                  }}
                 />
-                <li
-                  aria-current="step"
-                  className="inline-flex items-center gap-1.5 text-white"
-                >
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-electric text-[10px] font-bold text-white">
-                    2
-                  </span>
-                  Verify code
-                </li>
-              </ol>
-            )}
 
-            <AnimatePresence mode="wait" initial={false}>
-              {step === "credentials" ? (
-                <motion.form
-                  key="credentials"
-                  initial={reduce ? false : { opacity: 0, x: -16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={reduce ? undefined : { opacity: 0, x: -16 }}
-                  transition={{ duration: 0.25 }}
-                  onSubmit={handleCredentialsSubmit}
-                  noValidate
-                  className="mt-5 space-y-4"
-                >
+                <div>
                   <FloatField
-                    id="login-email"
-                    name="email"
-                    label="Email address"
-                    icon={Mail}
-                    type="email"
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    inputMode="email"
-                    enterKeyHint="next"
-                    value={email}
-                    error={fieldErrors.email}
+                    id="login-password"
+                    label="Password"
+                    icon={KeyRound}
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    error={fieldErrors.password}
                     onChange={(e) => {
-                      setEmail(e.target.value);
-                      clearField("email");
+                      setPassword(e.target.value);
+                      clearField("password");
                     }}
-                  />
-
-                  <div>
-                    <FloatField
-                      id="login-password"
-                      name="password"
-                      label="Password"
-                      icon={KeyRound}
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      enterKeyHint="go"
-                      value={password}
-                      error={fieldErrors.password}
-                      onChange={(e) => {
-                        setPassword(e.target.value);
-                        clearField("password");
-                      }}
-                      onKeyUp={(e) =>
-                        setCapsLock(!!e.getModifierState?.("CapsLock"))
-                      }
-                      onKeyDown={(e) =>
-                        setCapsLock(!!e.getModifierState?.("CapsLock"))
-                      }
-                      onBlur={() => setCapsLock(false)}
-                      right={
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          aria-label={
-                            showPassword ? "Hide password" : "Show password"
-                          }
-                          aria-pressed={showPassword}
-                          className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-white/45 transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-4 w-4" aria-hidden="true" />
-                          ) : (
-                            <Eye className="h-4 w-4" aria-hidden="true" />
-                          )}
-                        </button>
-                      }
-                    />
-                    <div className="mt-1.5 flex items-center justify-between gap-3">
-                      <span
-                        className="min-h-[1rem] text-[11px] font-semibold text-amber-300"
-                        aria-live="polite"
-                      >
-                        {capsLock ? "Caps Lock is on" : ""}
-                      </span>
-                      <Link
-                        to="/forgot-password"
-                        className="inline-flex min-h-[2.5rem] items-center text-xs font-semibold text-cyan transition hover:underline sm:min-h-0"
-                      >
-                        Forgot password?
-                      </Link>
-                    </div>
-                  </div>
-
-                  {errorBox}
-
-                  <GradientButton loading={submitting} loadingText="Verifying…">
-                    <span>Sign In</span>
-                    <ArrowRight
-                      className="h-4 w-4 transition-transform group-hover:translate-x-1"
-                      aria-hidden="true"
-                    />
-                  </GradientButton>
-                </motion.form>
-              ) : (
-                <motion.form
-                  key="otp"
-                  initial={reduce ? false : { opacity: 0, x: 16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={reduce ? undefined : { opacity: 0, x: 16 }}
-                  transition={{ duration: 0.25 }}
-                  onSubmit={handleOtpSubmit}
-                  noValidate
-                  className="mt-5 space-y-4"
-                >
-                  {info && (
-                    <p
-                      role="status"
-                      className="flex gap-2 rounded-xl border border-cyan/35 bg-cyan/10 p-3 text-xs text-cyan"
-                    >
-                      <CheckCircle2
-                        className="mt-0.5 h-4 w-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span className="min-w-0 break-all sm:break-words">
-                        {info}
-                      </span>
-                    </p>
-                  )}
-
-                  <div>
-                    <label
-                      htmlFor="login-otp"
-                      className="text-sm font-semibold text-white"
-                    >
-                      Verification code
-                    </label>
-                    <div className="relative mt-2">
-                      <div
-                        className="grid grid-cols-6 gap-1.5 min-[380px]:gap-2 sm:gap-2.5"
-                        aria-hidden="true"
-                      >
-                        {Array.from({ length: 6 }).map((_, i) => {
-                          const ch = otp[i];
-                          const active =
-                            otpFocused &&
-                            (otp.length === i || (i === 5 && otp.length === 6));
-                          return (
-                            <div
-                              key={i}
-                              className={`flex h-12 items-center justify-center rounded-xl border font-mono text-xl font-extrabold transition-all duration-200 sm:h-14 ${
-                                active
-                                  ? "border-electric bg-electric/10 text-white ring-2 ring-electric/50"
-                                  : ch
-                                    ? "border-cyan/50 bg-cyan/10 text-white"
-                                    : "border-white/15 bg-[#070B16] text-white/20"
-                              }`}
-                            >
-                              {ch || "•"}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <input
-                        id="login-otp"
-                        name="otp"
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        autoComplete="one-time-code"
-                        enterKeyHint="go"
-                        maxLength={6}
-                        autoFocus
-                        value={otp}
-                        onFocus={() => setOtpFocused(true)}
-                        onBlur={() => setOtpFocused(false)}
-                        onChange={(e) =>
-                          setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                    right={
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        aria-label={
+                          showPassword ? "Hide password" : "Show password"
                         }
-                        className="absolute inset-0 h-full w-full cursor-text text-base text-transparent caret-transparent opacity-0"
-                      />
-                    </div>
+                        className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-white/45 transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    }
+                  />
+                  <div className="mt-2 text-right">
+                    <Link
+                      to="/forgot-password"
+                      className="text-xs font-semibold text-cyan transition hover:underline"
+                    >
+                      Forgot password?
+                    </Link>
                   </div>
+                </div>
 
-                  {errorBox}
+                {errorBox}
 
-                  <GradientButton
-                    loading={submitting}
-                    disabled={otp.length !== 6}
-                    loadingText="Verifying OTP…"
+                <GradientButton loading={submitting} loadingText="Verifying…">
+                  <span>Sign In</span>
+                </GradientButton>
+              </motion.form>
+            ) : (
+              <motion.form
+                key="otp"
+                initial={reduce ? false : { opacity: 0, x: 16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduce ? undefined : { opacity: 0, x: 16 }}
+                transition={{ duration: 0.25 }}
+                onSubmit={handleOtpSubmit}
+                noValidate
+                className="mt-5 space-y-4"
+              >
+                {info && (
+                  <p
+                    role="status"
+                    className="flex gap-2 rounded-xl border border-cyan/35 bg-cyan/10 p-3 text-xs text-cyan"
                   >
-                    <span>Verify &amp; Sign In</span>
-                    <ArrowRight
-                      className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span className="min-w-0 break-all sm:break-words">
+                      {info}
+                    </span>
+                  </p>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="login-otp"
+                    className="flex items-center gap-2 text-sm font-semibold text-white"
+                  >
+                    <MailCheck
+                      className="h-4 w-4 text-cyan"
                       aria-hidden="true"
                     />
-                  </GradientButton>
-
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1 text-xs">
-                    <button
-                      type="button"
-                      onClick={handleBackToLogin}
-                      className="inline-flex min-h-[2.75rem] items-center gap-1 font-semibold text-white/60 transition hover:text-white sm:min-h-0 sm:py-2"
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Use a different account</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleResendOtp}
-                      disabled={resendCooldown > 0 || resending}
-                      className="inline-flex min-h-[2.75rem] items-center gap-1.5 font-semibold text-cyan transition hover:underline disabled:cursor-not-allowed disabled:text-white/40 disabled:no-underline sm:min-h-0 sm:py-2"
-                    >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${resending ? "animate-spin" : ""}`}
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {resendCooldown > 0
-                          ? `Resend in ${resendCooldown}s`
-                          : resending
-                            ? "Sending…"
-                            : "Resend code"}
-                      </span>
-                    </button>
+                    6-Digit Verification OTP
+                  </label>
+                  <div className="mt-2 rounded-xl bg-white/15 p-px transition focus-within:bg-gradient-to-r focus-within:from-electric focus-within:to-cyan focus-within:shadow-[0_0_0_4px_rgba(82,107,255,0.15)]">
+                    <input
+                      id="login-otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      autoFocus
+                      placeholder="000000"
+                      value={otp}
+                      onChange={(e) =>
+                        setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                      }
+                      className="h-14 w-full rounded-[11px] bg-[#070B16] text-center font-mono text-2xl font-extrabold tracking-[0.4em] text-white outline-none placeholder:text-white/20 sm:tracking-[0.5em]"
+                    />
                   </div>
-                </motion.form>
-              )}
-            </AnimatePresence>
+                </div>
 
-            {step === "credentials" && (
-              <Link
-                to="/internships/apply"
-                className="group mt-5 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 transition hover:border-cyan/40 hover:bg-white/[0.06] [@media(max-height:680px)]:!hidden"
-              >
-                <span className="min-w-0">
-                  <span className="block text-xs font-bold text-white">
-                    New to SRAVORA?
-                  </span>
-                  <span className="block text-[11px] text-white/55">
-                    Explore internships and apply online
-                  </span>
-                </span>
-                <ArrowRight
-                  className="h-4 w-4 shrink-0 text-cyan transition-transform group-hover:translate-x-1"
-                  aria-hidden="true"
-                />
-              </Link>
+                {errorBox}
+
+                <GradientButton
+                  loading={submitting}
+                  disabled={otp.length !== 6}
+                  loadingText="Verifying OTP…"
+                >
+                  <span>Verify &amp; Sign In</span>
+                </GradientButton>
+
+                <div className="flex items-center justify-between gap-3 pt-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={handleBackToLogin}
+                    className="inline-flex items-center gap-1 py-2 font-semibold text-white/60 transition hover:text-white"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResendOtp}
+                    disabled={resendCooldown > 0 || resending}
+                    className="inline-flex items-center gap-1.5 py-2 font-semibold text-cyan transition hover:underline disabled:cursor-not-allowed disabled:text-white/40 disabled:no-underline"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${resending ? "animate-spin" : ""}`}
+                    />
+                    <span>
+                      {resendCooldown > 0
+                        ? `Resend OTP in ${resendCooldown}s`
+                        : resending
+                          ? "Sending…"
+                          : "Resend OTP"}
+                    </span>
+                  </button>
+                </div>
+              </motion.form>
             )}
-          </div>
+          </AnimatePresence>
 
-          <ul className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-white/45 [@media(max-height:760px)]:!hidden">
-            {TRUST.map(({ label, icon: Icon }) => (
-              <li key={label} className="inline-flex items-center gap-1.5">
-                <Icon className="h-3.5 w-3.5 text-cyan/80" aria-hidden="true" />
-                {label}
-              </li>
-            ))}
-          </ul>
+          <p className="mt-5 text-center text-[11px] text-white/35 [@media(max-height:680px)]:!hidden">
+            Protected by secure sign-in and one-time verification.
+          </p>
         </motion.div>
-
-        <p className="relative pb-1 text-center text-[11px] text-white/30">
-          © {new Date().getFullYear()} SRAVORA Technologies. All rights
-          reserved.
-        </p>
       </div>
     </section>
   );
