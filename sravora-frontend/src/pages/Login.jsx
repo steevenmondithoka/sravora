@@ -33,7 +33,6 @@ import {
   EntranceCurtain,
   NetworkCanvas,
   OtpBoxes,
-  PlayableCat,
   ShineButton,
   SuccessCelebration,
   TiltCard,
@@ -1131,9 +1130,6 @@ function HeroPanel({ reduce }) {
           </div>
         </motion.div>
       </motion.div>
-
-      {/* playable cat */}
-      <PlayableCat reduce={reduce} />
     </div>
   );
 }
