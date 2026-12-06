@@ -1,19 +1,30 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import {
   AlertCircle,
   ArrowLeft,
-  BookOpen,
+  Award,
+  Bell,
+  Briefcase,
   CheckCircle2,
   Code2,
   Eye,
   EyeOff,
+  GraduationCap,
   Loader2,
   Lock,
   MailCheck,
   RefreshCw,
   Rocket,
+  ShieldCheck,
 } from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -23,93 +34,174 @@ import Button from "../components/ui/Button.jsx";
 const inputClass =
   "mt-1.5 w-full rounded-xl border border-white/15 bg-[#05070C] px-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-white/35 outline-none transition focus:border-electric focus:ring-2 focus:ring-electric/25";
 
-/* ────────────────────────────────────────────────────────────
-   Animated scene: people walking to study / work, a student
-   reading at a desk, and a developer typing in an office.
-   Pure SVG + SMIL animations (no extra dependencies).
-   ──────────────────────────────────────────────────────────── */
+/* ════════════════════════════════════════════════════════════
+   "CAMPUS TO CAREER" — animated night-city scene
+   Layers: starry sky + moon  →  far skyline  →  campus & office
+   towers with glowing windows  →  silhouettes walking to study
+   and work. Mouse parallax, floating glass cards, live code
+   typing, progress ring and a Learn → Build → Ship → Hired
+   journey tracker. Pure SVG + framer-motion, no assets needed.
+   ════════════════════════════════════════════════════════════ */
 
-function Walker({ skin, shirt, pants, hair, bag, dur, delay, flip, reduce }) {
+const STARS = Array.from({ length: 40 }, (_, i) => ({
+  x: (i * 83) % 600,
+  y: ((i * 47) % 190) + 8,
+  r: i % 5 === 0 ? 1.7 : 1.1,
+  d: (i % 7) * 0.45,
+}));
+
+const STAGES = [
+  { label: "Learn", icon: GraduationCap },
+  { label: "Build", icon: Code2 },
+  { label: "Ship", icon: Rocket },
+  { label: "Hired", icon: Briefcase },
+];
+
+const NOTIFICATIONS = [
+  "Mentor assigned to your track",
+  "New project unlocked",
+  "Certificate verified",
+  "Interview invite received",
+];
+
+const CODE_SNIPPET =
+  "const you = await learn();\nyou.build(project);\nyou.ship();";
+
+function useTypewriter(text, reduce) {
+  const [out, setOut] = useState(reduce ? text : "");
+  useEffect(() => {
+    if (reduce) {
+      setOut(text);
+      return undefined;
+    }
+    let i = 0;
+    let timer;
+    const tick = () => {
+      i += 1;
+      setOut(text.slice(0, i));
+      if (i >= text.length) {
+        timer = setTimeout(() => {
+          i = 0;
+          setOut("");
+          timer = setTimeout(tick, 450);
+        }, 2400);
+      } else {
+        timer = setTimeout(tick, 55);
+      }
+    };
+    timer = setTimeout(tick, 600);
+    return () => clearTimeout(timer);
+  }, [text, reduce]);
+  return out;
+}
+
+function Windows({ x, y, w, h, cols, rows, seed, colors, reduce }) {
+  const padX = 8;
+  const padY = 14;
+  const cw = (w - padX * 2) / cols;
+  const rh = (h - padY * 2) / rows;
+  const items = [];
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const n = r * cols + c;
+      if ((n * 7 + seed) % 4 === 0) continue;
+      items.push(
+        <rect
+          key={n}
+          x={x + padX + c * cw + 2}
+          y={y + padY + r * rh + 2}
+          width={cw - 4}
+          height={rh - 6}
+          rx="1.5"
+          fill={colors[(n + seed) % colors.length]}
+          opacity="0.75"
+        >
+          {!reduce && n % 5 === 0 && (
+            <animate
+              attributeName="opacity"
+              values="0.75;0.15;0.75"
+              dur={`${3 + (n % 4)}s`}
+              begin={`${(n % 6) * 0.6}s`}
+              repeatCount="indefinite"
+            />
+          )}
+        </rect>,
+      );
+    }
+  }
+  return <g>{items}</g>;
+}
+
+function Silhouette({ y, scale, dur, delay, flip, bag, reduce }) {
   const from = flip ? 690 : -90;
   const to = flip ? -90 : 690;
-  const swing = (a, ox, oy, d = "1s") =>
+  const body = {
+    fill: "#060A16",
+    stroke: "#00AFC4",
+    strokeOpacity: 0.55,
+    strokeWidth: 1,
+  };
+  const swing = (a, oy) =>
     !reduce && (
       <animateTransform
         attributeName="transform"
         type="rotate"
-        values={`${a} ${ox} ${oy};${-a} ${ox} ${oy};${a} ${ox} ${oy}`}
-        dur={d}
+        values={`${a} 0 ${oy};${-a} 0 ${oy};${a} 0 ${oy}`}
+        dur="1s"
         repeatCount="indefinite"
       />
     );
 
   return (
-    <g transform={`translate(${reduce ? (flip ? 420 : 140) : from} 300)`}>
+    <g transform={`translate(${reduce ? (flip ? 430 : 150) : from} ${y})`}>
       {!reduce && (
         <animateTransform
           attributeName="transform"
           type="translate"
-          values={`${from} 300;${to} 300`}
+          values={`${from} ${y};${to} ${y}`}
           dur={`${dur}s`}
           begin={`${delay}s`}
           repeatCount="indefinite"
         />
       )}
-      <g transform={flip ? "scale(-1 1)" : undefined}>
+      <ellipse cx="0" cy="2" rx="16" ry="3" fill="#000" opacity="0.4" />
+      <g transform={`scale(${flip ? -scale : scale} ${scale})`}>
         <g>
           {!reduce && (
             <animateTransform
               attributeName="transform"
               type="translate"
-              values="0 0;0 -3;0 0"
+              values="0 0;0 -2.5;0 0"
               dur="0.5s"
               repeatCount="indefinite"
             />
           )}
-          {/* back arm */}
           <g>
-            {swing(26, 0, -78)}
-            <rect
-              x="-3.5"
-              y="-80"
-              width="7"
-              height="30"
-              rx="3.5"
-              fill={skin}
-              opacity="0.85"
-            />
+            {swing(26, -78)}
+            <rect x="-3.5" y="-80" width="7" height="30" rx="3.5" {...body} />
           </g>
-          {/* back leg */}
           <g>
-            {swing(-28, 0, -44)}
-            <rect
-              x="-4.5"
-              y="-44"
-              width="9"
-              height="40"
-              rx="4"
-              fill={pants}
-              opacity="0.85"
-            />
-            <rect x="-4.5" y="-6" width="14" height="6" rx="3" fill="#0B0F1A" />
+            {swing(-28, -44)}
+            <rect x="-4.5" y="-44" width="9" height="42" rx="4" {...body} />
           </g>
-          {/* bag */}
-          <rect x="-20" y="-76" width="10" height="28" rx="3" fill={bag} />
-          {/* torso */}
-          <rect x="-12" y="-82" width="24" height="40" rx="9" fill={shirt} />
-          {/* front leg */}
+          <rect
+            x="-20"
+            y="-76"
+            width="10"
+            height="28"
+            rx="3"
+            fill={bag}
+            opacity="0.9"
+          />
+          <rect x="-12" y="-82" width="24" height="40" rx="9" {...body} />
           <g>
-            {swing(28, 0, -44)}
-            <rect x="-4.5" y="-44" width="9" height="40" rx="4" fill={pants} />
-            <rect x="-4.5" y="-6" width="14" height="6" rx="3" fill="#0B0F1A" />
+            {swing(28, -44)}
+            <rect x="-4.5" y="-44" width="9" height="42" rx="4" {...body} />
           </g>
-          {/* head */}
-          <circle cx="0" cy="-96" r="12" fill={skin} />
-          <path d="M-12.5 -97 A12.5 12.5 0 0 1 12.5 -97 Z" fill={hair} />
-          {/* front arm */}
+          <circle cx="0" cy="-96" r="12" {...body} />
           <g>
-            {swing(-26, 0, -78)}
-            <rect x="-3.5" y="-80" width="7" height="30" rx="3.5" fill={skin} />
+            {swing(-26, -78)}
+            <rect x="-3.5" y="-80" width="7" height="30" rx="3.5" {...body} />
           </g>
         </g>
       </g>
@@ -117,488 +209,593 @@ function Walker({ skin, shirt, pants, hair, bag, dur, delay, flip, reduce }) {
   );
 }
 
-function OfficeScene({ reduce }) {
+function BackLayer({ reduce }) {
   return (
     <svg
-      viewBox="0 0 600 380"
-      role="img"
-      aria-label="Animated scene of students walking to class, a student reading at a desk and a developer working in an office"
-      className="h-full w-full lg:h-auto"
+      viewBox="0 0 600 450"
+      preserveAspectRatio="xMidYMax slice"
+      className="h-full w-full"
+      aria-hidden="true"
     >
       <defs>
-        <linearGradient id="lg-wall" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#0F1B3A" />
-          <stop offset="1" stopColor="#0A0F1C" />
-        </linearGradient>
-        <linearGradient id="lg-floor" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#111A33" />
-          <stop offset="1" stopColor="#070B15" />
-        </linearGradient>
-        <clipPath id="lg-window-clip">
-          <rect x="160" y="56" width="84" height="64" rx="6" />
-        </clipPath>
+        <radialGradient id="lg-moon" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#FFF4D6" stopOpacity="0.95" />
+          <stop offset="0.35" stopColor="#FFE3A3" stopOpacity="0.35" />
+          <stop offset="1" stopColor="#FFE3A3" stopOpacity="0" />
+        </radialGradient>
       </defs>
 
-      {/* wall + floor */}
-      <rect width="600" height="380" rx="24" fill="url(#lg-wall)" />
-      <rect y="300" width="600" height="80" fill="url(#lg-floor)" />
-      <rect y="298" width="600" height="3" fill="#526BFF" opacity="0.5" />
-
-      {/* zone labels */}
-      <text
-        x="150"
-        y="334"
-        fill="#fff"
-        opacity="0.45"
-        fontSize="12"
-        fontWeight="700"
-        letterSpacing="3"
-        textAnchor="middle"
-      >
-        STUDY ZONE
-      </text>
-      <text
-        x="465"
-        y="334"
-        fill="#fff"
-        opacity="0.45"
-        fontSize="12"
-        fontWeight="700"
-        letterSpacing="3"
-        textAnchor="middle"
-      >
-        OFFICE
-      </text>
-
-      {/* bookshelf */}
-      <rect
-        x="28"
-        y="110"
-        width="96"
-        height="160"
-        rx="6"
-        fill="#16213F"
-        stroke="#ffffff"
-        strokeOpacity="0.1"
-      />
-      {[0, 1, 2].map((row) => (
-        <g key={row}>
-          <rect
-            x="28"
-            y={150 + row * 40}
-            width="96"
-            height="3"
-            fill="#ffffff"
-            opacity="0.15"
-          />
-          {[0, 1, 2, 3, 4].map((i) => (
-            <rect
-              key={i}
-              x={36 + i * 17}
-              y={120 + row * 40 + (i % 2) * 4}
-              width="12"
-              height={26 - (i % 2) * 4}
-              rx="2"
-              fill={
-                ["#526BFF", "#00AFC4", "#F59E0B", "#EC4899", "#10B981"][
-                  (i + row * 2) % 5
-                ]
-              }
-            />
-          ))}
-        </g>
-      ))}
-
-      {/* window with sun + moving cloud */}
-      <rect
-        x="160"
-        y="56"
-        width="84"
-        height="64"
-        rx="6"
-        fill="#12335A"
-        stroke="#ffffff"
-        strokeOpacity="0.2"
-      />
-      <g clipPath="url(#lg-window-clip)">
-        <circle cx="186" cy="86" r="11" fill="#FFD27A" />
-        <ellipse cx="200" cy="80" rx="16" ry="6" fill="#fff" opacity="0.7">
+      {STARS.map((s, i) => (
+        <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#fff" opacity="0.8">
           {!reduce && (
             <animate
-              attributeName="cx"
-              values="150;250;150"
-              dur="22s"
+              attributeName="opacity"
+              values="0.15;0.95;0.15"
+              dur={`${2.5 + (i % 4)}s`}
+              begin={`${s.d}s`}
               repeatCount="indefinite"
             />
           )}
-        </ellipse>
+        </circle>
+      ))}
+
+      {/* moon */}
+      <circle cx="480" cy="84" r="70" fill="url(#lg-moon)" />
+      <circle cx="480" cy="84" r="28" fill="#FFF4D6" />
+      <circle cx="470" cy="78" r="5" fill="#EBD9A8" opacity="0.6" />
+      <circle cx="488" cy="94" r="3.5" fill="#EBD9A8" opacity="0.6" />
+
+      {/* shooting star */}
+      {!reduce && (
+        <line
+          x1="0"
+          y1="0"
+          x2="36"
+          y2="14"
+          stroke="#fff"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          opacity="0"
+        >
+          <animateTransform
+            attributeName="transform"
+            type="translate"
+            values="80 30;300 118"
+            dur="6s"
+            begin="2s"
+            repeatCount="indefinite"
+          />
+          <animate
+            attributeName="opacity"
+            values="0;1;0"
+            dur="6s"
+            begin="2s"
+            repeatCount="indefinite"
+          />
+        </line>
+      )}
+
+      {/* far skyline */}
+      <g fill="#0B1330" opacity="0.85">
+        {[
+          [0, 300, 40, 90],
+          [40, 270, 30, 120],
+          [70, 310, 44, 80],
+          [250, 290, 34, 100],
+          [284, 260, 28, 130],
+          [312, 300, 40, 90],
+          [360, 280, 30, 110],
+          [520, 300, 36, 90],
+          [556, 262, 44, 128],
+        ].map(([x, y, w, h], i) => (
+          <rect key={i} x={x} y={y} width={w} height={h} />
+        ))}
       </g>
-      <line
-        x1="202"
-        y1="56"
-        x2="202"
-        y2="120"
-        stroke="#ffffff"
-        strokeOpacity="0.2"
-      />
+    </svg>
+  );
+}
 
-      {/* wall clock */}
+function FrontLayer({ reduce }) {
+  const warm = ["#FFD27A", "#FFE3A3"];
+  const cool = ["#00AFC4", "#526BFF", "#FFD27A", "#7DD3FC"];
+
+  return (
+    <svg
+      viewBox="0 0 600 450"
+      preserveAspectRatio="xMidYMax slice"
+      className="h-full w-full"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="lg-ground" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#101B3C" />
+          <stop offset="1" stopColor="#050812" />
+        </linearGradient>
+        <radialGradient id="lg-lamp" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#FFD27A" stopOpacity="0.6" />
+          <stop offset="1" stopColor="#FFD27A" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      {/* ── Campus (study) ── */}
+      <rect x="22" y="372" width="206" height="8" fill="#16224A" />
+      <rect x="30" y="290" width="190" height="84" fill="#101A3A" />
+      <polygon points="24,290 125,252 226,290" fill="#16224A" />
+      <rect x="108" y="206" width="34" height="48" fill="#16224A" />
+      <path d="M104 206 Q125 172 146 206 Z" fill="#1B2A5C" />
+      <line
+        x1="125"
+        y1="172"
+        x2="125"
+        y2="156"
+        stroke="#9CA3AF"
+        strokeWidth="1.5"
+      />
+      <path d="M125 156 l14 4 l-14 4 z" fill="#00AFC4">
+        {!reduce && (
+          <animate
+            attributeName="d"
+            values="M125 156 l14 4 l-14 4 z;M125 156 l16 2 l-16 6 z;M125 156 l14 4 l-14 4 z"
+            dur="2s"
+            repeatCount="indefinite"
+          />
+        )}
+      </path>
       <circle
-        cx="318"
-        cy="84"
-        r="22"
-        fill="#0A0F1C"
+        cx="125"
+        cy="228"
+        r="9"
+        fill="#05070C"
         stroke="#00AFC4"
-        strokeWidth="2"
+        strokeWidth="1.5"
       />
       <line
-        x1="318"
-        y1="84"
-        x2="318"
-        y2="69"
+        x1="125"
+        y1="228"
+        x2="125"
+        y2="221"
         stroke="#fff"
-        strokeWidth="2"
+        strokeWidth="1.5"
         strokeLinecap="round"
       >
         {!reduce && (
           <animateTransform
             attributeName="transform"
             type="rotate"
-            from="0 318 84"
-            to="360 318 84"
-            dur="12s"
+            from="0 125 228"
+            to="360 125 228"
+            dur="10s"
             repeatCount="indefinite"
           />
         )}
       </line>
-      <line
-        x1="318"
-        y1="84"
-        x2="318"
-        y2="75"
-        stroke="#00AFC4"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      >
-        {!reduce && (
-          <animateTransform
-            attributeName="transform"
-            type="rotate"
-            from="0 318 84"
-            to="360 318 84"
-            dur="144s"
-            repeatCount="indefinite"
-          />
-        )}
-      </line>
-
-      {/* analytics board */}
-      <rect
-        x="385"
-        y="46"
-        width="160"
-        height="80"
-        rx="8"
-        fill="#0F1B3A"
-        stroke="#ffffff"
-        strokeOpacity="0.15"
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <g key={i}>
+          <rect x={44 + i * 28} y="298" width="8" height="76" fill="#1B2A5C" />
+          {i < 5 && (
+            <rect
+              x={56 + i * 28}
+              y="312"
+              width="16"
+              height="30"
+              rx="2"
+              fill={warm[i % 2]}
+              opacity="0.8"
+            >
+              {!reduce && (
+                <animate
+                  attributeName="opacity"
+                  values="0.85;0.35;0.85"
+                  dur={`${4 + (i % 3)}s`}
+                  begin={`${i * 0.7}s`}
+                  repeatCount="indefinite"
+                />
+              )}
+            </rect>
+          )}
+        </g>
+      ))}
+      {/* library annex */}
+      <rect x="234" y="322" width="72" height="58" fill="#0E1730" />
+      <Windows
+        x={234}
+        y={322}
+        w={72}
+        h={58}
+        cols={3}
+        rows={3}
+        seed={2}
+        colors={warm}
+        reduce={reduce}
       />
-      {[0, 1, 2, 3].map((i) => {
-        const hs = [20, 44, 30, 52];
-        const h = hs[i];
-        const h2 = hs[(i + 1) % 4];
-        return (
-          <rect
-            key={i}
-            x={405 + i * 30}
-            y={112 - h}
-            width="16"
-            height={h}
-            rx="3"
-            fill={i % 2 ? "#00AFC4" : "#526BFF"}
-          >
-            {!reduce && (
-              <>
-                <animate
-                  attributeName="height"
-                  values={`${h};${h2};${h}`}
-                  dur="4s"
-                  begin={`${i * 0.4}s`}
-                  repeatCount="indefinite"
-                />
-                <animate
-                  attributeName="y"
-                  values={`${112 - h};${112 - h2};${112 - h}`}
-                  dur="4s"
-                  begin={`${i * 0.4}s`}
-                  repeatCount="indefinite"
-                />
-              </>
-            )}
-          </rect>
-        );
-      })}
 
-      {/* ── Study desk + reading student ── */}
-      <rect x="140" y="236" width="150" height="8" rx="2" fill="#3B2F63" />
-      <rect x="148" y="244" width="6" height="56" fill="#2B2250" />
-      <rect x="276" y="244" width="6" height="56" fill="#2B2250" />
-
-      {/* lamp */}
-      <circle cx="252" cy="196" r="22" fill="#FFD27A" opacity="0.18">
+      {/* ── Office towers (work) ── */}
+      <rect x="326" y="176" width="72" height="204" fill="#0E1730" />
+      <Windows
+        x={326}
+        y={176}
+        w={72}
+        h={204}
+        cols={4}
+        rows={10}
+        seed={1}
+        colors={cool}
+        reduce={reduce}
+      />
+      <rect x="406" y="120" width="82" height="260" fill="#12204A" />
+      <Windows
+        x={406}
+        y={120}
+        w={82}
+        h={260}
+        cols={4}
+        rows={13}
+        seed={3}
+        colors={cool}
+        reduce={reduce}
+      />
+      <line
+        x1="447"
+        y1="120"
+        x2="447"
+        y2="92"
+        stroke="#9CA3AF"
+        strokeWidth="2"
+      />
+      <circle cx="447" cy="90" r="3.5" fill="#F87171">
         {!reduce && (
           <animate
             attributeName="opacity"
-            values="0.1;0.28;0.1"
-            dur="3s"
+            values="1;0.1;1"
+            dur="1.6s"
             repeatCount="indefinite"
           />
         )}
       </circle>
-      <path
-        d="M272 236 L272 204 L254 192"
-        stroke="#9CA3AF"
-        strokeWidth="3"
-        fill="none"
-        strokeLinecap="round"
+      <rect x="496" y="212" width="74" height="168" fill="#0E1730" />
+      <Windows
+        x={496}
+        y={212}
+        w={74}
+        h={168}
+        cols={4}
+        rows={8}
+        seed={5}
+        colors={cool}
+        reduce={reduce}
       />
-      <circle cx="252" cy="194" r="5" fill="#FFD27A" />
-
-      {/* student: chair, legs, torso */}
-      <rect x="156" y="246" width="30" height="5" rx="2" fill="#4B5563" />
-      <rect x="152" y="206" width="5" height="44" rx="2" fill="#4B5563" />
-      <rect x="170" y="240" width="46" height="9" rx="4" fill="#1F2A4D" />
-      <rect x="208" y="244" width="9" height="54" rx="4" fill="#1F2A4D" />
-      <rect x="205" y="292" width="16" height="7" rx="3" fill="#0B0F1A" />
-      <rect x="164" y="196" width="24" height="46" rx="9" fill="#EC4899" />
-      <g>
-        {!reduce && (
-          <animateTransform
-            attributeName="transform"
-            type="translate"
-            values="0 0;3 3;0 0"
-            dur="4s"
-            repeatCount="indefinite"
-          />
-        )}
-        <circle cx="178" cy="182" r="12" fill="#8D5A3B" />
-        <path d="M165.5 183 A12.5 12.5 0 0 1 190.5 183 Z" fill="#1B1B1B" />
-        <path
-          d="M165 183 q-4 14 2 22"
-          stroke="#1B1B1B"
-          strokeWidth="6"
-          fill="none"
-          strokeLinecap="round"
-        />
-      </g>
-      <line
-        x1="184"
-        y1="212"
-        x2="214"
-        y2="230"
-        stroke="#8D5A3B"
-        strokeWidth="6"
-        strokeLinecap="round"
-      />
-
-      {/* open book with flipping page */}
-      <rect x="196" y="228" width="26" height="8" rx="2" fill="#F3F4F6" />
-      <rect x="222" y="228" width="26" height="8" rx="2" fill="#E5E7EB" />
-      <rect x="222" y="226" width="0" height="10" rx="1" fill="#fff">
-        {!reduce && (
-          <animate
-            attributeName="width"
-            values="0;24;0"
-            dur="3.5s"
-            repeatCount="indefinite"
-          />
-        )}
-      </rect>
-      <rect x="220" y="228" width="2" height="8" fill="#526BFF" />
-
-      {/* ── Office desk + developer ── */}
-      <rect x="380" y="236" width="170" height="8" rx="2" fill="#3B2F63" />
-      <rect x="388" y="244" width="6" height="56" fill="#2B2250" />
-      <rect x="536" y="244" width="6" height="56" fill="#2B2250" />
-
-      {/* monitor */}
+      {/* rooftop sign */}
       <rect
-        x="452"
-        y="172"
-        width="74"
-        height="50"
-        rx="5"
+        x="500"
+        y="196"
+        width="66"
+        height="14"
+        rx="3"
         fill="#05070C"
         stroke="#526BFF"
-        strokeWidth="2"
       />
-      <rect x="485" y="222" width="8" height="14" fill="#4B5563" />
-      {[0, 1, 2].map((i) => (
+      <text
+        x="533"
+        y="206.5"
+        textAnchor="middle"
+        fontSize="8"
+        fontWeight="800"
+        letterSpacing="2"
+        fill="#00AFC4"
+      >
+        SRAVORA
+      </text>
+
+      {/* ── Ground ── */}
+      <rect y="380" width="600" height="70" fill="url(#lg-ground)" />
+      <rect y="379" width="600" height="2" fill="#526BFF" opacity="0.5" />
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
         <rect
           key={i}
-          x="460"
-          y={181 + i * 12}
-          width="24"
-          height="5"
-          rx="2.5"
-          fill={i === 1 ? "#00AFC4" : "#526BFF"}
-        >
-          {!reduce && (
-            <animate
-              attributeName="width"
-              values="18;52;30;18"
-              dur="3s"
-              begin={`${i * 0.5}s`}
-              repeatCount="indefinite"
-            />
-          )}
-        </rect>
-      ))}
-      <rect x="516" y="176" width="3" height="42" fill="#00AFC4" opacity="0.9">
-        {!reduce && (
-          <animate
-            attributeName="opacity"
-            values="1;0;1"
-            dur="1s"
-            repeatCount="indefinite"
-          />
-        )}
-      </rect>
-
-      {/* developer: chair, legs, torso, head */}
-      <rect x="400" y="246" width="30" height="5" rx="2" fill="#4B5563" />
-      <rect x="396" y="206" width="5" height="44" rx="2" fill="#4B5563" />
-      <rect x="414" y="240" width="46" height="9" rx="4" fill="#1F2A4D" />
-      <rect x="452" y="244" width="9" height="54" rx="4" fill="#1F2A4D" />
-      <rect x="449" y="292" width="16" height="7" rx="3" fill="#0B0F1A" />
-      <rect x="408" y="196" width="24" height="46" rx="9" fill="#526BFF" />
-      <circle cx="422" cy="182" r="12" fill="#F2C9A0" />
-      <path d="M409.5 181 A12.5 12.5 0 0 1 434.5 181 Z" fill="#3B2A1A" />
-      <g>
-        {!reduce && (
-          <animateTransform
-            attributeName="transform"
-            type="translate"
-            values="0 0;0 2;0 0;0 1;0 0"
-            dur="0.6s"
-            repeatCount="indefinite"
-          />
-        )}
-        <line
-          x1="428"
-          y1="210"
-          x2="458"
-          y2="230"
-          stroke="#F2C9A0"
-          strokeWidth="6"
-          strokeLinecap="round"
+          x={20 + i * 80}
+          y="425"
+          width="38"
+          height="3"
+          rx="1.5"
+          fill="#fff"
+          opacity="0.12"
         />
-      </g>
-      {/* keyboard */}
-      <rect x="448" y="231" width="36" height="5" rx="2" fill="#374151" />
-
-      {/* coffee mug with steam */}
-      <rect x="524" y="224" width="12" height="12" rx="2" fill="#F3F4F6" />
-      {[0, 1].map((i) => (
-        <path
-          key={i}
-          d={`M${527 + i * 5} 220 q-3 -5 0 -10`}
-          stroke="#fff"
-          strokeWidth="1.5"
-          fill="none"
-          opacity="0.5"
-          strokeLinecap="round"
-        >
-          {!reduce && (
-            <animate
-              attributeName="opacity"
-              values="0;0.6;0"
-              dur="2.4s"
-              begin={`${i * 0.8}s`}
-              repeatCount="indefinite"
-            />
-          )}
-        </path>
       ))}
 
-      {/* plant */}
-      <g>
-        {!reduce && (
-          <animateTransform
-            attributeName="transform"
-            type="rotate"
-            values="-3 566 272;3 566 272;-3 566 272"
-            dur="5s"
-            repeatCount="indefinite"
-          />
-        )}
-        <ellipse cx="566" cy="250" rx="6" ry="22" fill="#10B981" />
-        <ellipse
-          cx="554"
-          cy="258"
-          rx="5"
-          ry="17"
-          fill="#059669"
-          transform="rotate(-25 554 258)"
-        />
-        <ellipse
-          cx="578"
-          cy="258"
-          rx="5"
-          ry="17"
-          fill="#059669"
-          transform="rotate(25 578 258)"
-        />
-      </g>
-      <rect x="555" y="272" width="22" height="28" rx="4" fill="#B45309" />
+      {/* street lamps */}
+      {[312, 592].map((x, i) => (
+        <g key={x}>
+          <circle cx={x} cy="340" r="34" fill="url(#lg-lamp)">
+            {!reduce && (
+              <animate
+                attributeName="opacity"
+                values="0.6;1;0.6"
+                dur={`${3 + i}s`}
+                repeatCount="indefinite"
+              />
+            )}
+          </circle>
+          <rect x={x - 1.5} y="340" width="3" height="40" fill="#2B2250" />
+          <circle cx={x} cy="338" r="4" fill="#FFE3A3" />
+        </g>
+      ))}
 
-      {/* people walking to study / work */}
-      <Walker
-        skin="#F2C9A0"
-        shirt="#00AFC4"
-        pants="#1F2A4D"
-        hair="#3B2A1A"
-        bag="#F59E0B"
-        dur={15}
+      {/* silhouettes heading to study & work */}
+      <Silhouette
+        y={408}
+        scale={0.82}
+        dur={18}
         delay={0}
+        bag="#F59E0B"
         reduce={reduce}
       />
-      <Walker
-        skin="#8D5A3B"
-        shirt="#F59E0B"
-        pants="#374151"
-        hair="#111827"
-        bag="#526BFF"
-        dur={19}
-        delay={4}
+      <Silhouette
+        y={414}
+        scale={0.78}
+        dur={24}
+        delay={5}
         flip
+        bag="#526BFF"
         reduce={reduce}
       />
-      <Walker
-        skin="#E8B98F"
-        shirt="#EC4899"
-        pants="#1F2A4D"
-        hair="#1B1B1B"
+      <Silhouette
+        y={436}
+        scale={1.05}
+        dur={15}
+        delay={2}
         bag="#10B981"
-        dur={23}
-        delay={9}
         reduce={reduce}
       />
     </svg>
   );
 }
 
-function FloatingChip({ icon: Icon, label, className, delay = 0, reduce }) {
+function GlassCard({ children, className = "", floatDelay = 0, reduce }) {
   return (
     <motion.div
-      aria-hidden="true"
-      animate={reduce ? undefined : { y: [0, -8, 0] }}
-      transition={{ duration: 4, delay, repeat: Infinity, ease: "easeInOut" }}
-      className={`absolute hidden items-center gap-1.5 rounded-full border border-white/15 bg-[#0A0F1C]/90 px-3 py-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur sm:inline-flex ${className}`}
+      animate={reduce ? undefined : { y: [0, -7, 0] }}
+      transition={{
+        duration: 5 + floatDelay,
+        delay: floatDelay,
+        repeat: Infinity,
+        ease: "easeInOut",
+      }}
+      className={`absolute rounded-2xl border border-white/20 bg-white/[0.08] shadow-xl shadow-black/40 backdrop-blur-md ${className}`}
     >
-      <Icon className="h-3.5 w-3.5 text-cyan" />
-      <span>{label}</span>
+      {children}
     </motion.div>
+  );
+}
+
+function CampusCareerScene({ reduce }) {
+  const mx = useMotionValue(0);
+  const smx = useSpring(mx, { stiffness: 60, damping: 18 });
+  const backX = useTransform(smx, [-1, 1], [-10, 10]);
+  const frontX = useTransform(smx, [-1, 1], [-24, 24]);
+  const cardsX = useTransform(smx, [-1, 1], [8, -8]);
+
+  const [stage, setStage] = useState(0);
+  const [noteIndex, setNoteIndex] = useState(0);
+  const typed = useTypewriter(CODE_SNIPPET, reduce);
+
+  useEffect(() => {
+    if (reduce) return undefined;
+    const a = setInterval(() => setStage((s) => (s + 1) % STAGES.length), 2200);
+    const b = setInterval(
+      () => setNoteIndex((n) => (n + 1) % NOTIFICATIONS.length),
+      3400,
+    );
+    return () => {
+      clearInterval(a);
+      clearInterval(b);
+    };
+  }, [reduce]);
+
+  const handleMove = (e) => {
+    if (reduce) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    mx.set(((e.clientX - r.left) / r.width) * 2 - 1);
+  };
+
+  return (
+    <div
+      role="img"
+      aria-label="Animated night scene: students and professionals walking past a campus and office towers, with a Learn, Build, Ship, Hired journey tracker"
+      onMouseMove={handleMove}
+      onMouseLeave={() => mx.set(0)}
+      className="relative h-full w-full overflow-hidden bg-gradient-to-b from-[#060A1C] via-[#0C1538] to-[#1B1F5C]"
+    >
+      {/* aurora */}
+      <motion.div
+        aria-hidden="true"
+        animate={
+          reduce ? undefined : { x: [-30, 30, -30], opacity: [0.35, 0.6, 0.35] }
+        }
+        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute -left-10 top-0 h-40 w-3/4 rounded-full bg-electric/40 blur-[70px]"
+      />
+      <motion.div
+        aria-hidden="true"
+        animate={
+          reduce ? undefined : { x: [30, -30, 30], opacity: [0.3, 0.5, 0.3] }
+        }
+        transition={{ duration: 17, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute -right-10 top-10 h-36 w-2/3 rounded-full bg-cyan/35 blur-[70px]"
+      />
+
+      <motion.div
+        style={{ x: backX }}
+        className="absolute -inset-x-8 inset-y-0"
+      >
+        <BackLayer reduce={reduce} />
+      </motion.div>
+      <motion.div
+        style={{ x: frontX }}
+        className="absolute -inset-x-8 inset-y-0"
+      >
+        <FrontLayer reduce={reduce} />
+      </motion.div>
+
+      {/* journey tracker */}
+      <div className="absolute inset-x-3 top-3 z-20 sm:inset-x-4 sm:top-4">
+        <ol className="flex items-center rounded-full border border-white/15 bg-[#05070C]/55 px-3 py-2 backdrop-blur-md">
+          {STAGES.map((s, i) => {
+            const Icon = s.icon;
+            const done = i <= stage;
+            return (
+              <li
+                key={s.label}
+                className={`flex items-center gap-1.5 ${i < STAGES.length - 1 ? "flex-1" : ""}`}
+              >
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors duration-500 ${
+                    done
+                      ? "bg-cyan text-[#05070C]"
+                      : "bg-white/10 text-white/50"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <span
+                  className={`hidden text-[11px] font-semibold transition-colors duration-500 min-[380px]:inline sm:text-xs ${
+                    done ? "text-white" : "text-white/45"
+                  }`}
+                >
+                  {s.label}
+                </span>
+                {i < STAGES.length - 1 && (
+                  <span className="relative mx-1 h-px flex-1 overflow-hidden bg-white/15">
+                    <motion.span
+                      className="absolute inset-y-0 left-0 bg-cyan"
+                      animate={{ width: i < stage ? "100%" : "0%" }}
+                      transition={{ duration: 0.7 }}
+                    />
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      {/* floating glass cards — large screens only */}
+      <motion.div
+        style={{ x: cardsX }}
+        className="pointer-events-none absolute inset-0 z-10 hidden lg:block"
+      >
+        <GlassCard reduce={reduce} className="left-4 top-[18%] w-52 p-3">
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-red-400" />
+            <span className="h-2 w-2 rounded-full bg-amber-300" />
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            <span className="ml-1 text-[10px] font-semibold text-white/50">
+              project.js
+            </span>
+          </div>
+          <pre className="mt-2 min-h-[3.75rem] whitespace-pre font-mono text-[11px] leading-5 text-cyan">
+            {typed}
+            <span className="ml-0.5 inline-block h-3 w-1.5 translate-y-0.5 animate-pulse bg-cyan" />
+          </pre>
+        </GlassCard>
+
+        <GlassCard
+          reduce={reduce}
+          floatDelay={1}
+          className="right-4 top-[30%] flex items-center gap-3 p-3"
+        >
+          <svg
+            viewBox="0 0 56 56"
+            className="h-12 w-12 -rotate-90"
+            aria-hidden="true"
+          >
+            <circle
+              cx="28"
+              cy="28"
+              r="22"
+              fill="none"
+              stroke="#fff"
+              strokeOpacity="0.12"
+              strokeWidth="6"
+            />
+            <motion.circle
+              cx="28"
+              cy="28"
+              r="22"
+              fill="none"
+              stroke="#00AFC4"
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray="138.2"
+              initial={{ strokeDashoffset: reduce ? 30 : 138.2 }}
+              animate={{ strokeDashoffset: 30 }}
+              transition={{
+                duration: 2.6,
+                ease: "easeOut",
+                repeat: reduce ? 0 : Infinity,
+                repeatType: "reverse",
+                repeatDelay: 1.4,
+              }}
+            />
+          </svg>
+          <div>
+            <p className="text-lg font-extrabold leading-none text-white">
+              78%
+            </p>
+            <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-white/55">
+              Course progress
+            </p>
+          </div>
+        </GlassCard>
+
+        <GlassCard
+          reduce={reduce}
+          floatDelay={2}
+          className="bottom-[30%] left-8 flex items-center gap-2.5 overflow-hidden p-3"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-electric/30 text-cyan">
+            <Award className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-xs font-bold text-white">Verified Certificate</p>
+            <p className="flex items-center gap-1 text-[10px] text-emerald-300">
+              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+              QR-verified
+            </p>
+          </div>
+          {!reduce && (
+            <motion.span
+              aria-hidden="true"
+              className="absolute inset-y-0 w-10 -skew-x-12 bg-white/15"
+              initial={{ x: -80 }}
+              animate={{ x: 240 }}
+              transition={{
+                duration: 2.4,
+                repeat: Infinity,
+                repeatDelay: 3.5,
+                ease: "easeInOut",
+              }}
+            />
+          )}
+        </GlassCard>
+      </motion.div>
+
+      {/* notification chip */}
+      <div className="absolute bottom-3 right-3 z-20 hidden sm:block">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={noteIndex}
+            initial={reduce ? false : { opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={reduce ? undefined : { opacity: 0, x: -24 }}
+            transition={{ duration: 0.4 }}
+            className="flex items-center gap-2 rounded-full border border-white/20 bg-[#05070C]/70 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md"
+          >
+            <Bell className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
+            <span>{NOTIFICATIONS[noteIndex]}</span>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
   );
 }
 
@@ -738,7 +935,7 @@ export default function Login() {
       />
 
       <div className="container-x relative grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
-        {/* ───────── Animated scene ───────── */}
+        {/* ───────── Animated campus-to-career scene ───────── */}
         <motion.div
           initial={reduce ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -750,44 +947,22 @@ export default function Login() {
               SRAVORA Technologies
             </p>
             <h2 className="mt-2 text-4xl font-extrabold leading-tight text-white">
-              Learn. Build. <span className="text-cyan">Grow.</span>
+              From campus to <span className="text-cyan">career.</span>
             </h2>
             <p className="mt-3 max-w-md text-base text-white/65">
-              Sign in to continue your learning journey or pick up your work
-              right where you left off.
+              Learn, build and ship real projects. Sign in to continue your
+              journey right where you left off.
             </p>
           </div>
 
-          <div className="relative mx-auto mt-0 h-40 w-full max-w-xl min-[400px]:h-48 sm:h-60 lg:mt-8 lg:h-auto lg:max-w-none">
+          <div className="relative mx-auto h-56 w-full max-w-xl sm:h-72 lg:mt-8 lg:h-auto lg:max-w-none lg:aspect-[4/3]">
             <div
               aria-hidden="true"
-              className="absolute -inset-1 rounded-[1.75rem] bg-gradient-to-br from-electric/30 via-transparent to-cyan/30 opacity-60 blur-xl"
+              className="absolute -inset-1 rounded-[1.75rem] bg-gradient-to-br from-electric/40 via-transparent to-cyan/40 opacity-70 blur-xl"
             />
             <div className="relative h-full overflow-hidden rounded-3xl border border-white/15 shadow-2xl shadow-black/70">
-              <OfficeScene reduce={!!reduce} />
+              <CampusCareerScene reduce={!!reduce} />
             </div>
-
-            <FloatingChip
-              icon={BookOpen}
-              label="Learn"
-              className="-left-2 top-4 lg:-left-4"
-              delay={0}
-              reduce={reduce}
-            />
-            <FloatingChip
-              icon={Code2}
-              label="Build"
-              className="-right-2 top-1/3 lg:-right-4"
-              delay={0.8}
-              reduce={reduce}
-            />
-            <FloatingChip
-              icon={Rocket}
-              label="Ship"
-              className="bottom-6 left-1/3"
-              delay={1.6}
-              reduce={reduce}
-            />
           </div>
         </motion.div>
 
@@ -923,7 +1098,7 @@ export default function Login() {
                 {info && (
                   <p
                     role="status"
-                    className="flex gap-2 break-words rounded-xl border border-cyan/35 bg-cyan/10 p-3 text-xs text-cyan"
+                    className="flex gap-2 rounded-xl border border-cyan/35 bg-cyan/10 p-3 text-xs text-cyan"
                   >
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                     <span className="min-w-0 break-all sm:break-words">
