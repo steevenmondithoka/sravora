@@ -112,31 +112,46 @@ function useTypewriter(text, reduce) {
 }
 
 /* ════════════════════════════════════════════════════════════
-   BRAND MARK — swap the inline monogram for your real logo:
-   import logo from "../assets/logo.png"  →  <img src={logo} ... />
+   OFFICIAL LOGO
+   Put your logo in  public/  and set the file name below
+   (e.g. "/logo.png", "/logo.svg", "/sravora-logo.webp").
+   If the file can't be loaded, a monogram is shown instead
+   so the page never breaks.
    ════════════════════════════════════════════════════════════ */
+const LOGO_SRC = "/logo.png";
+
 function BrandMark({ className = "" }) {
+  const [failed, setFailed] = useState(false);
   return (
     <Link
       to="/"
       aria-label="SRAVORA Technologies home"
-      className={`inline-flex items-center gap-2.5 ${className}`}
+      className={`inline-flex items-center ${className}`}
     >
-      <span className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-electric to-cyan shadow-lg shadow-electric/40">
-        <span className="text-lg font-black text-white">S</span>
-        <span
-          aria-hidden="true"
-          className="absolute inset-0 rounded-xl ring-1 ring-inset ring-white/30"
-        />
-      </span>
-      <span className="leading-tight">
-        <span className="block text-base font-extrabold tracking-wide text-white">
-          SRAVORA
+      {failed ? (
+        <span className="inline-flex items-center gap-2.5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-electric to-cyan text-lg font-black text-white shadow-lg shadow-electric/40">
+            S
+          </span>
+          <span className="leading-tight">
+            <span className="block text-base font-extrabold tracking-wide text-white">
+              SRAVORA
+            </span>
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-white/60">
+              Technologies
+            </span>
+          </span>
         </span>
-        <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-white/60">
-          Technologies
+      ) : (
+        <span className="inline-flex items-center rounded-xl bg-grey px-2.5 py-1.5 shadow-lg shadow-black/30">
+          <img
+            src={LOGO_SRC}
+            alt="SRAVORA Technologies"
+            onError={() => setFailed(true)}
+            className="h-8 w-auto max-w-[9.5rem] object-contain sm:h-9"
+          />
         </span>
-      </span>
+      )}
     </Link>
   );
 }
@@ -905,7 +920,7 @@ function HeroPanel({ reduce }) {
     <div
       onMouseMove={onMove}
       onMouseLeave={() => mx.set(0)}
-      className="sv-mesh relative h-60 shrink-0 overflow-hidden sm:h-80 lg:h-auto lg:min-h-screen lg:w-[55%]"
+      className="sv-mesh relative h-[27dvh] max-h-60 min-h-[168px] shrink-0 overflow-hidden lg:flex lg:h-[100dvh] lg:max-h-none lg:w-[55%] lg:flex-col"
       style={{
         backgroundImage:
           "linear-gradient(135deg,#060A1E,#0F1B52,#0A3A5C,#17135A,#060A1E)",
@@ -973,7 +988,7 @@ function HeroPanel({ reduce }) {
       </motion.div>
 
       {/* brand + copy */}
-      <div className="relative z-10 flex items-start justify-between p-4 sm:p-6 lg:block lg:p-12">
+      <div className="relative z-10 flex items-start justify-between p-4 sm:p-5 lg:block lg:shrink-0 lg:px-10 lg:pb-0 lg:pt-8 xl:px-12 xl:pt-10">
         <BrandMark />
         <div className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md lg:hidden">
           <AnimatePresence mode="wait" initial={false}>
@@ -991,7 +1006,7 @@ function HeroPanel({ reduce }) {
         </div>
 
         <div className="hidden lg:block">
-          <h2 className="mt-14 max-w-xl text-5xl font-extrabold leading-[1.08] tracking-tight text-white xl:text-6xl">
+          <h2 className="mt-6 max-w-xl text-4xl font-extrabold leading-[1.08] tracking-tight text-white xl:mt-10 xl:text-5xl 2xl:text-6xl">
             {HEADLINE.map((w, i) => (
               <motion.span
                 key={w}
@@ -1014,7 +1029,7 @@ function HeroPanel({ reduce }) {
             initial={reduce ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.9 }}
-            className="mt-5 max-w-lg text-base leading-relaxed text-white/70"
+            className="mt-4 max-w-lg text-sm leading-relaxed text-white/70 xl:text-base"
           >
             Empowering students, professionals and businesses through
             technology, innovation and continuous learning.
@@ -1023,7 +1038,7 @@ function HeroPanel({ reduce }) {
             initial={reduce ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 1.1 }}
-            className="mt-6 inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-4 text-sm font-semibold text-white backdrop-blur-md"
+            className="mt-5 inline-flex h-10 [@media(max-height:700px)]:!hidden items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-4 text-sm font-semibold text-white backdrop-blur-md"
           >
             <span className="h-2 w-2 rounded-full bg-cyan shadow-[0_0_10px_#00AFC4]" />
             <AnimatePresence mode="wait" initial={false}>
@@ -1065,29 +1080,31 @@ function HeroPanel({ reduce }) {
       {/* characters + floating cards */}
       <motion.div
         style={{ x: sceneX }}
-        className="absolute inset-x-0 bottom-0 h-[78%] lg:h-[52%]"
+        className="absolute inset-x-0 bottom-0 h-[74%] lg:relative lg:z-0 lg:h-auto lg:min-h-0 lg:flex-1"
       >
-        <CharacterScene reduce={reduce} />
-      </motion.div>
-
-      <motion.div
-        style={{ x: cardsX }}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 hidden h-[52%] lg:block"
-      >
-        <div className="relative mx-auto h-full w-full max-w-[760px]">
-          {CARDS.map(({ label, icon: Icon, pos, delay }) => (
-            <div
-              key={label}
-              className={`sv-float absolute ${pos} flex items-center gap-2 rounded-2xl border border-white/20 bg-white/[0.09] px-3.5 py-2 text-xs font-semibold text-white shadow-xl shadow-black/30 backdrop-blur-md`}
-              style={{ "--d": `${6 + delay}s`, "--delay": `${-delay}s` }}
-            >
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-electric/60 to-cyan/60">
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-              <span>{label}</span>
-            </div>
-          ))}
+        <div className="absolute inset-0">
+          <CharacterScene reduce={reduce} />
         </div>
+
+        <motion.div
+          style={{ x: cardsX }}
+          className="pointer-events-none absolute inset-0 z-10 hidden lg:block [@media(max-height:720px)]:!hidden"
+        >
+          <div className="relative mx-auto h-full w-full max-w-[720px]">
+            {CARDS.map(({ label, icon: Icon, pos, delay }) => (
+              <div
+                key={label}
+                className={`sv-float absolute ${pos} flex items-center gap-2 rounded-2xl border border-white/20 bg-white/[0.09] px-3.5 py-2 text-xs font-semibold text-white shadow-xl shadow-black/30 backdrop-blur-md`}
+                style={{ "--d": `${6 + delay}s`, "--delay": `${-delay}s` }}
+              >
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-electric/60 to-cyan/60">
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
+        </motion.div>
       </motion.div>
     </div>
   );
@@ -1306,13 +1323,13 @@ export default function Login() {
   );
 
   return (
-    <section className="flex min-h-screen flex-col bg-[#05070C] text-white lg:flex-row">
+    <section className="flex min-h-[100dvh] flex-col bg-[#05070C] text-white lg:h-[100dvh] lg:flex-row lg:overflow-hidden">
       <style>{css}</style>
 
       <HeroPanel reduce={reduce} />
 
       {/* ───────── Login card ───────── */}
-      <div className="relative z-10 -mt-6 flex flex-1 items-center justify-center rounded-t-[2rem] bg-[#05070C] px-5 pb-10 pt-8 sm:px-8 lg:mt-0 lg:w-[45%] lg:rounded-none lg:px-12 lg:py-12">
+      <div className="relative z-10 -mt-6 flex flex-1 rounded-t-[2rem] bg-[#05070C] px-5 pb-6 pt-6 sm:px-8 lg:mt-0 lg:w-[45%] lg:overflow-y-auto lg:rounded-none lg:px-10 lg:py-6 xl:px-12">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute right-0 top-1/4 h-72 w-72 rounded-full bg-electric/10 blur-[110px]"
@@ -1322,7 +1339,7 @@ export default function Login() {
           initial={reduce ? false : { opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-          className="relative w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-2xl shadow-black/60 backdrop-blur-xl sm:p-9"
+          className="relative m-auto w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl shadow-black/60 backdrop-blur-xl sm:p-7 xl:p-9"
         >
           <div
             aria-hidden="true"
@@ -1330,7 +1347,7 @@ export default function Login() {
           />
 
           <BrandMark className="hidden lg:inline-flex" />
-          <h1 className="text-3xl font-extrabold tracking-tight text-white lg:mt-7">
+          <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:mt-5">
             {step === "otp" ? "Verify your identity" : "Welcome back"}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-white/60">
@@ -1349,7 +1366,7 @@ export default function Login() {
                 transition={{ duration: 0.25 }}
                 onSubmit={handleCredentialsSubmit}
                 noValidate
-                className="mt-7 space-y-4"
+                className="mt-5 space-y-4"
               >
                 <FloatField
                   id="login-email"
@@ -1420,7 +1437,7 @@ export default function Login() {
                 transition={{ duration: 0.25 }}
                 onSubmit={handleOtpSubmit}
                 noValidate
-                className="mt-7 space-y-4"
+                className="mt-5 space-y-4"
               >
                 {info && (
                   <p
@@ -1504,7 +1521,7 @@ export default function Login() {
             )}
           </AnimatePresence>
 
-          <p className="mt-7 text-center text-[11px] text-white/35">
+          <p className="mt-5 text-center text-[11px] text-white/35 [@media(max-height:680px)]:!hidden">
             Protected by secure sign-in and one-time verification.
           </p>
         </motion.div>
