@@ -20,7 +20,6 @@ import {
   EyeOff,
   KeyRound,
   Lightbulb,
-  Loader2,
   Mail,
   MailCheck,
   Network,
@@ -30,6 +29,13 @@ import {
 } from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import {
+  EntranceCurtain,
+  NetworkCanvas,
+  OtpBoxes,
+  ShineButton,
+  TiltCard,
+} from "../components/login/LoginFX.jsx";
 
 /* ════════════════════════════════════════════════════════════
    STYLES (keyframes for floating elements, mesh gradient, particles)
@@ -143,7 +149,7 @@ function BrandMark({ className = "" }) {
           </span>
         </span>
       ) : (
-        <span className="inline-flex items-center rounded-xl bg-white px-2.5 py-1.5 shadow-lg shadow-black/30">
+        <span className="inline-flex items-center rounded-xl bg-grey px-2.5 py-1.5 shadow-lg shadow-black/30">
           <img
             src={LOGO_SRC}
             alt="SRAVORA Technologies"
@@ -1016,7 +1022,7 @@ function HeroPanel({ reduce }) {
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                 transition={{
                   duration: 0.7,
-                  delay: 0.2 + i * 0.18,
+                  delay: 0.5 + i * 0.18,
                   ease: [0.22, 1, 0.36, 1],
                 }}
                 className={`mr-3 inline-block ${i === 2 ? "bg-gradient-to-r from-cyan to-electric bg-clip-text text-transparent" : ""}`}
@@ -1028,7 +1034,7 @@ function HeroPanel({ reduce }) {
           <motion.p
             initial={reduce ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.9 }}
+            transition={{ duration: 0.7, delay: 1.2 }}
             className="mt-4 max-w-lg text-sm leading-relaxed text-white/70 xl:text-base"
           >
             Empowering students, professionals and businesses through
@@ -1037,7 +1043,7 @@ function HeroPanel({ reduce }) {
           <motion.div
             initial={reduce ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 1.1 }}
+            transition={{ duration: 0.7, delay: 1.4 }}
             className="mt-5 inline-flex h-10 [@media(max-height:700px)]:!hidden items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-4 text-sm font-semibold text-white backdrop-blur-md"
           >
             <span className="h-2 w-2 rounded-full bg-cyan shadow-[0_0_10px_#00AFC4]" />
@@ -1123,9 +1129,9 @@ function FloatField({ id, label, icon: Icon, error, right, ...props }) {
             : "bg-white/15 focus-within:bg-gradient-to-r focus-within:from-electric focus-within:to-cyan focus-within:shadow-[0_0_0_4px_rgba(82,107,255,0.15)]"
         }`}
       >
-        <div className="relative rounded-[11px] bg-[#070B16]">
+        <div className="group relative rounded-[11px] bg-[#070B16]">
           <Icon
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40"
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40 transition-colors duration-300 group-focus-within:text-cyan"
             aria-hidden="true"
           />
           <input
@@ -1160,27 +1166,6 @@ function FloatField({ id, label, icon: Icon, error, right, ...props }) {
         )}
       </AnimatePresence>
     </div>
-  );
-}
-
-function GradientButton({ loading, disabled, children, loadingText }) {
-  return (
-    <motion.button
-      type="submit"
-      disabled={disabled || loading}
-      whileHover={disabled || loading ? undefined : { scale: 1.02 }}
-      whileTap={disabled || loading ? undefined : { scale: 0.98 }}
-      className="group relative flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-electric via-[#3F7BFF] to-cyan bg-[length:200%_100%] bg-left text-sm font-bold text-white shadow-lg shadow-electric/30 transition-[background-position,box-shadow,opacity] duration-500 hover:bg-right hover:shadow-electric/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070C] disabled:cursor-not-allowed disabled:opacity-60"
-    >
-      {loading ? (
-        <>
-          <Loader2 className="h-4 w-4 animate-spin" />
-          <span>{loadingText}</span>
-        </>
-      ) : (
-        children
-      )}
-    </motion.button>
   );
 }
 
@@ -1312,9 +1297,15 @@ export default function Login() {
 
   const errorBox = error && (
     <motion.p
+      key={error}
       role="alert"
       initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
+      animate={{
+        opacity: 1,
+        y: 0,
+        x: reduce ? 0 : [0, -6, 6, -4, 4, 0],
+      }}
+      transition={{ duration: 0.45 }}
       className="flex gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200"
     >
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -1325,22 +1316,19 @@ export default function Login() {
   return (
     <section className="flex min-h-[100dvh] flex-col bg-[#05070C] text-white lg:h-[100dvh] lg:flex-row lg:overflow-hidden">
       <style>{css}</style>
+      <EntranceCurtain reduce={reduce} />
 
       <HeroPanel reduce={reduce} />
 
       {/* ───────── Login card ───────── */}
       <div className="relative z-10 -mt-6 flex flex-1 rounded-t-[2rem] bg-[#05070C] px-5 pb-6 pt-6 sm:px-8 lg:mt-0 lg:w-[45%] lg:overflow-y-auto lg:rounded-none lg:px-10 lg:py-6 xl:px-12">
+        <NetworkCanvas reduce={reduce} />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute right-0 top-1/4 h-72 w-72 rounded-full bg-electric/10 blur-[110px]"
         />
 
-        <motion.div
-          initial={reduce ? false : { opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-          className="relative m-auto w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl shadow-black/60 backdrop-blur-xl sm:p-7 xl:p-9"
-        >
+        <TiltCard reduce={reduce} className="p-5 sm:p-7 xl:p-9">
           <div
             aria-hidden="true"
             className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-electric/80 to-transparent"
@@ -1424,9 +1412,9 @@ export default function Login() {
 
                 {errorBox}
 
-                <GradientButton loading={submitting} loadingText="Verifying…">
+                <ShineButton loading={submitting} loadingText="Verifying…">
                   <span>Sign In</span>
-                </GradientButton>
+                </ShineButton>
               </motion.form>
             ) : (
               <motion.form
@@ -1462,33 +1450,20 @@ export default function Login() {
                     />
                     6-Digit Verification OTP
                   </label>
-                  <div className="mt-2 rounded-xl bg-white/15 p-px transition focus-within:bg-gradient-to-r focus-within:from-electric focus-within:to-cyan focus-within:shadow-[0_0_0_4px_rgba(82,107,255,0.15)]">
-                    <input
-                      id="login-otp"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      autoFocus
-                      placeholder="000000"
-                      value={otp}
-                      onChange={(e) =>
-                        setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-                      }
-                      className="h-14 w-full rounded-[11px] bg-[#070B16] text-center font-mono text-2xl font-extrabold tracking-[0.4em] text-white outline-none placeholder:text-white/20 sm:tracking-[0.5em]"
-                    />
+                  <div className="mt-3">
+                    <OtpBoxes value={otp} onChange={setOtp} />
                   </div>
                 </div>
 
                 {errorBox}
 
-                <GradientButton
+                <ShineButton
                   loading={submitting}
                   disabled={otp.length !== 6}
                   loadingText="Verifying OTP…"
                 >
                   <span>Verify &amp; Sign In</span>
-                </GradientButton>
+                </ShineButton>
 
                 <div className="flex items-center justify-between gap-3 pt-1 text-xs">
                   <button
@@ -1524,7 +1499,7 @@ export default function Login() {
           <p className="mt-5 text-center text-[11px] text-white/35 [@media(max-height:680px)]:!hidden">
             Protected by secure sign-in and one-time verification.
           </p>
-        </motion.div>
+        </TiltCard>
       </div>
     </section>
   );
