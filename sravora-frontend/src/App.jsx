@@ -7,17 +7,12 @@ import AppRoutes from "./routes/AppRoutes.jsx";
 import ChatWidget from "./components/chat/ChatWidget.jsx";
 
 const PORTAL_PREFIXES = ["/super-admin", "/admin", "/employee", "/student"];
-// Full-screen pages that draw their own header: no public Navbar/Footer.
-const STANDALONE_PATHS = ["/login"];
 
 export default function App() {
   const { pathname } = useLocation();
   const isPortal = PORTAL_PREFIXES.some((prefix) =>
     pathname.startsWith(prefix),
   );
-
-  const isStandalone = STANDALONE_PATHS.includes(pathname);
-  const showChrome = !isPortal && !isStandalone;
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -31,12 +26,12 @@ export default function App() {
       >
         Skip to content
       </a>
-      {showChrome && <Navbar />}
+      {!isPortal && <Navbar />}
       <main id="main">
         <AppRoutes />
       </main>
-      {showChrome && <Footer />}
-      {showChrome && <BackToTop />}
+      {!isPortal && <Footer />}
+      {!isPortal && <BackToTop />}
       <ChatWidget mode={isPortal ? "portal" : "public"} />
     </div>
   );

@@ -194,7 +194,7 @@ function BrandMark({ className = "" }) {
           </span>
         </span>
       ) : (
-        <span className="inline-flex items-center rounded-xl bg-grey px-2.5 py-1.5 shadow-lg shadow-black/30">
+        <span className="inline-flex items-center rounded-xl bg-white px-2.5 py-1.5 shadow-lg shadow-black/30">
           <img
             src={LOGO_SRC}
             alt="SRAVORA Technologies"
@@ -944,43 +944,6 @@ function CharacterScene({ reduce, fill }) {
   );
 }
 
-/* Phones only: a light, fast header instead of the animated scene. */
-function MobileHeader() {
-  return (
-    <div className="relative overflow-hidden bg-gradient-to-br from-[#0F1B52] via-[#0A2A5C] to-[#17135A] px-4 pb-10 pt-4 sm:px-8 sm:pb-14 sm:pt-6 lg:hidden [@media(max-height:500px)]:pb-9">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 opacity-[0.07]"
-        style={{
-          backgroundImage:
-            "linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)",
-          backgroundSize: "40px 40px",
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-electric/40 blur-[70px]"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute -bottom-12 -left-8 h-40 w-40 rounded-full bg-cyan/30 blur-[70px]"
-      />
-      <div className="relative">
-        <BrandMark />
-        <p className="mt-5 text-[1.65rem] font-extrabold leading-tight tracking-tight text-white sm:mt-7 sm:text-4xl [@media(max-height:500px)]:hidden">
-          Building Tomorrow,{" "}
-          <span className="bg-gradient-to-r from-cyan to-[#8FA2FF] bg-clip-text text-transparent">
-            Today.
-          </span>
-        </p>
-        <p className="mt-1.5 text-sm text-white/65 sm:text-base [@media(max-height:500px)]:hidden">
-          Learn. Build. Innovate.
-        </p>
-      </div>
-    </div>
-  );
-}
-
 /* ════════════════════════════════════════════════════════════
    HERO PANEL
    Desktop: full-height left column.
@@ -1014,7 +977,7 @@ function HeroPanel({ reduce, isDesktop }) {
     <div
       onMouseMove={onMove}
       onMouseLeave={() => mx.set(0)}
-      className="sv-mesh relative hidden shrink-0 overflow-hidden lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:w-[55%] lg:flex-col lg:self-start"
+      className="sv-mesh relative h-[32dvh] max-h-[17.5rem] min-h-[11.5rem] shrink-0 overflow-hidden sm:h-[30dvh] lg:flex lg:h-[100dvh] lg:max-h-none lg:w-[55%] lg:flex-col"
       style={{
         backgroundImage:
           "linear-gradient(135deg,#060A1E,#0F1B52,#0A3A5C,#17135A,#060A1E)",
@@ -1183,7 +1146,7 @@ function HeroPanel({ reduce, isDesktop }) {
 
         <motion.div
           style={{ x: cardsX }}
-          className="pointer-events-none absolute inset-0 z-10 hidden xl:block [@media(max-height:820px)]:!hidden"
+          className="pointer-events-none absolute inset-0 z-10 hidden lg:block [@media(max-height:720px)]:!hidden"
         >
           <div className="relative mx-auto h-full w-full max-w-[720px]">
             {CARDS.map(({ label, icon: Icon, pos, delay }) => (
@@ -1421,14 +1384,13 @@ export default function Login() {
   );
 
   return (
-    <section className="flex min-h-[100dvh] flex-col bg-[#05070C] text-white lg:flex-row">
+    <section className="flex min-h-[100dvh] flex-col bg-[#05070C] text-white lg:h-[100dvh] lg:flex-row lg:overflow-hidden">
       <style>{css}</style>
 
-      <MobileHeader />
       <HeroPanel reduce={reduce} isDesktop={isDesktop} />
 
       {/* ───────── Login panel ───────── */}
-      <div className="relative z-10 -mt-6 flex flex-1 flex-col rounded-t-[2rem] bg-[#05070C] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:mt-0 lg:min-h-[100dvh] lg:w-[45%] lg:rounded-none lg:px-10 lg:py-6 xl:px-14">
+      <div className="relative z-10 -mt-6 flex flex-1 flex-col rounded-t-[2rem] bg-[#05070C] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:mt-0 lg:w-[45%] lg:overflow-y-auto lg:rounded-none lg:px-10 lg:py-6 xl:px-14">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute right-0 top-1/4 h-72 w-72 rounded-full bg-electric/10 blur-[110px]"
