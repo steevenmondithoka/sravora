@@ -125,45 +125,6 @@ export default function Footer() {
 
       <div className="container-x relative">
         {/* Call to action */}
-        <div className="relative mt-10 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#121c40] via-[#0a1024] to-[#073340] p-8 sm:mt-14 sm:p-12">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-electric/30 blur-3xl"
-          />
-          <div className="relative flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
-            <div className="max-w-xl">
-              <p className="text-xs font-bold uppercase tracking-[0.22em] text-cyan">
-                Let&apos;s work together
-              </p>
-              <h2 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
-                Ideas. Engineered.{" "}
-                <span className="text-gradient">Delivered.</span>
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-white/65 sm:text-base">
-                Building reliable digital products for startups and businesses
-                worldwide.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                to="/contact"
-                className="group inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05070C] transition hover:bg-cyan"
-              >
-                <span>Start a project</span>
-                <ArrowRight
-                  className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </Link>
-              <Link
-                to="/careers"
-                className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white transition hover:border-white/50 hover:bg-white/[0.06]"
-              >
-                Join our team
-              </Link>
-            </div>
-          </div>
-        </div>
 
         {/* Link columns */}
         <div className="grid gap-12 py-16 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.2fr]">

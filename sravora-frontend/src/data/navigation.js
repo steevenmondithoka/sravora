@@ -5,6 +5,7 @@ export const navLinks = [
   { label: "Industries", to: "/industries" },
   { label: "Portfolio", to: "/portfolio" },
   { label: "Process", to: "/process" },
+  { label: "Pricing", to: "/pricing" },
   { label: "Careers", to: "/careers" },
   { label: "Contact", to: "/contact" },
 ];

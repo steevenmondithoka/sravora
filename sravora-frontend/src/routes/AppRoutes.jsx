@@ -10,6 +10,7 @@ const Services = lazy(() => import("../pages/Services.jsx"));
 const ServiceDetails = lazy(() => import("../pages/ServiceDetails.jsx"));
 const Industries = lazy(() => import("../pages/Industries.jsx"));
 const Process = lazy(() => import("../pages/Process.jsx"));
+const Pricing = lazy(() => import("../pages/Pricing.jsx"));
 const Portfolio = lazy(() => import("../pages/Portfolio.jsx"));
 const ProjectDetails = lazy(() => import("../pages/ProjectDetails.jsx"));
 const Contact = lazy(() => import("../pages/Contact.jsx"));
@@ -40,6 +41,7 @@ export default function AppRoutes() {
         <Route path="/portfolio" element={<Portfolio />} />
         <Route path="/portfolio/:slug" element={<ProjectDetails />} />
         <Route path="/process" element={<Process />} />
+        <Route path="/pricing" element={<Pricing />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/careers" element={<Careers />} />
         <Route path="/internships/:id" element={<InternshipDetails />} />
