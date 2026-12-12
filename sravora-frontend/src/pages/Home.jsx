@@ -12,6 +12,7 @@ import {
   Faq,
   ContactCta,
 } from "../components/sections/HomeSections.jsx";
+import Testimonials from "../components/sections/Testimonials.jsx";
 
 export default function Home() {
   useSeo(
@@ -31,6 +32,7 @@ export default function Home() {
       <TechStack />
       <EngagementModels />
       <Faq />
+      <Testimonials />
       <ContactCta />
     </div>
   );
