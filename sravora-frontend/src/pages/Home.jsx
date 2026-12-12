@@ -31,8 +31,8 @@ export default function Home() {
       <ProcessTimeline />
       <TechStack />
       <EngagementModels />
-      <Faq />
       <Testimonials />
+      <Faq />
       <ContactCta />
     </div>
   );
