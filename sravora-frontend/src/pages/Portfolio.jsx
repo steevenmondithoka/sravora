@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  AnimatePresence,
   animate,
   motion,
   useInView,
@@ -10,7 +9,6 @@ import {
   useReducedMotion,
   useScroll,
   useSpring,
-  useTransform,
 } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
@@ -70,6 +68,18 @@ function Hero() {
         aria-hidden="true"
         style={{ background: glow }}
         className="absolute inset-0"
+      />
+      <motion.div
+        aria-hidden="true"
+        className="absolute -left-20 top-20 h-72 w-72 rounded-full bg-electric/25 blur-3xl"
+        animate={reduce ? undefined : { x: [0, 120, 0], y: [0, 40, 0] }}
+        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <motion.div
+        aria-hidden="true"
+        className="absolute right-0 top-40 h-64 w-64 rounded-full bg-cyan/20 blur-3xl"
+        animate={reduce ? undefined : { x: [0, -100, 0], y: [0, -30, 0] }}
+        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
       />
       <div
         aria-hidden="true"
@@ -168,131 +178,98 @@ function Marquee() {
   );
 }
 
-function Feature({ p }) {
-  const ref = useRef(null);
+const grid = { hidden: {}, show: { transition: { staggerChildren: 0.12 } } };
+const item = {
+  hidden: { opacity: 0, y: 56 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.7, ease: EASE } },
+};
+const imgIn = {
+  hidden: { scale: 1.25 },
+  show: { scale: 1, transition: { duration: 1.2, ease: EASE } },
+};
+
+function Card({ p }) {
   const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "end start"],
-  });
-  const y = useTransform(scrollYProgress, [0, 1], ["-7%", "7%"]);
+  const rx = useSpring(0, { stiffness: 180, damping: 18 });
+  const ry = useSpring(0, { stiffness: 180, damping: 18 });
+  const mx = useMotionValue(-400);
+  const my = useMotionValue(-400);
+  const spot = useMotionTemplate`radial-gradient(380px circle at ${mx}px ${my}px, rgba(46,125,255,.22), transparent 70%)`;
+  const move = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width;
+    const py = (e.clientY - r.top) / r.height;
+    mx.set(e.clientX - r.left);
+    my.set(e.clientY - r.top);
+    if (!reduce) {
+      ry.set((px - 0.5) * 8);
+      rx.set(-(py - 0.5) * 8);
+    }
+  };
+  const leave = () => {
+    rx.set(0);
+    ry.set(0);
+  };
   return (
-    <motion.div
-      ref={ref}
-      initial={reduce ? false : { opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.7, ease: EASE }}
-    >
-      <Link
-        to={`/portfolio/${p.slug}`}
-        className="group grid overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.03] transition-colors hover:border-electric/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan lg:grid-cols-[1.3fr_1fr]"
-      >
-        <div className="relative overflow-hidden">
-          <motion.div style={reduce ? undefined : { y, scale: 1.15 }}>
-            <SmartImage
-              src={p.image}
-              alt={p.imageAlt}
-              aspect="aspect-[16/11]"
-              imgClassName="transition-transform duration-700 group-hover:scale-105"
-            />
-          </motion.div>
-        </div>
-        <div className="flex flex-col justify-center p-8 md:p-12">
-          <span className="w-fit rounded-full border border-white/15 px-3 py-1 text-xs font-semibold text-cyan">
-            Featured · {p.type}
-          </span>
-          <h2 className="mt-5 text-3xl font-extrabold leading-tight md:text-4xl">
-            {p.title}
-          </h2>
-          <p className="mt-4 leading-relaxed text-white/70">{p.blurb}</p>
-          <ul className="mt-6 flex flex-wrap gap-2">
-            {p.tags.map((t) => (
-              <li
-                key={t}
-                className="rounded-full bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/80"
-              >
-                {t}
-              </li>
-            ))}
-          </ul>
-          <span className="mt-8 inline-flex items-center gap-2 font-bold text-white">
-            View project
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-electric transition-transform duration-300 group-hover:rotate-45">
+    <motion.li variants={item} className="h-full [perspective:1100px]">
+      <motion.div style={{ rotateX: rx, rotateY: ry }} className="h-full">
+        <Link
+          to={`/portfolio/${p.slug}`}
+          onMouseMove={move}
+          onMouseLeave={leave}
+          className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] transition-colors duration-300 hover:border-electric/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan"
+        >
+          <motion.span
+            aria-hidden="true"
+            style={{ background: spot }}
+            className="pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+          />
+          <div className="relative overflow-hidden">
+            <motion.div variants={imgIn}>
+              <SmartImage
+                src={p.image}
+                alt={p.imageAlt}
+                aspect="aspect-[16/10]"
+                imgClassName="transition-transform duration-700 group-hover:scale-105"
+              />
+            </motion.div>
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090D18] to-transparent opacity-70" />
+            <span className="absolute left-5 top-5 rounded-full border border-white/15 bg-[#05070C]/80 px-3 py-1 text-xs font-semibold text-cyan backdrop-blur">
+              {p.type}
+            </span>
+            <span className="absolute right-5 top-5 flex h-10 w-10 translate-y-2 items-center justify-center rounded-full bg-white text-[#05070C] opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </span>
-          </span>
-        </div>
-      </Link>
-    </motion.div>
-  );
-}
-
-function Card({ p, wide, i }) {
-  const reduce = useReducedMotion();
-  const x = useMotionValue(-400);
-  const y = useMotionValue(-400);
-  const spot = useMotionTemplate`radial-gradient(380px circle at ${x}px ${y}px, rgba(46,125,255,.2), transparent 70%)`;
-  return (
-    <motion.li
-      layout={!reduce}
-      initial={reduce ? false : { opacity: 0, y: 36 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      exit={reduce ? undefined : { opacity: 0, scale: 0.96 }}
-      transition={{
-        duration: 0.6,
-        delay: reduce ? 0 : (i % 2) * 0.1,
-        ease: EASE,
-      }}
-      className={wide ? "md:col-span-4" : "md:col-span-2"}
-    >
-      <Link
-        to={`/portfolio/${p.slug}`}
-        onMouseMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          x.set(e.clientX - r.left);
-          y.set(e.clientY - r.top);
-        }}
-        className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] transition-colors duration-300 hover:border-electric/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan"
-      >
-        <motion.span
-          aria-hidden="true"
-          style={{ background: spot }}
-          className="pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-        />
-        <div className="relative overflow-hidden">
-          <SmartImage
-            src={p.image}
-            alt={p.imageAlt}
-            aspect={wide ? "aspect-[16/9]" : "aspect-[4/3]"}
-            imgClassName="transition-transform duration-700 group-hover:scale-105"
+          </div>
+          <div className="flex flex-1 flex-col p-6 md:p-7">
+            <h2 className="text-xl font-extrabold md:text-2xl">{p.title}</h2>
+            <p className="mt-3 text-sm leading-relaxed text-white/70">
+              {p.blurb}
+            </p>
+            <ul className="mb-6 mt-4 flex flex-wrap gap-2">
+              {p.tags.map((t) => (
+                <li
+                  key={t}
+                  className="rounded-full bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/80"
+                >
+                  {t}
+                </li>
+              ))}
+            </ul>
+            <span className="mt-auto inline-flex items-center gap-2 text-sm font-bold text-cyan">
+              View project
+              <ArrowUpRight
+                className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-1"
+                aria-hidden="true"
+              />
+            </span>
+          </div>
+          <span
+            aria-hidden="true"
+            className="absolute bottom-0 left-0 h-0.5 w-full origin-left scale-x-0 bg-gradient-to-r from-electric to-cyan transition-transform duration-500 group-hover:scale-x-100"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090D18] to-transparent opacity-70" />
-          <span className="absolute left-5 top-5 rounded-full border border-white/15 bg-[#05070C]/80 px-3 py-1 text-xs font-semibold text-cyan backdrop-blur">
-            {p.type}
-          </span>
-          <span className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#05070C] opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 translate-y-2">
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </span>
-        </div>
-        <div className="flex flex-1 flex-col p-6">
-          <h2 className="text-xl font-extrabold">{p.title}</h2>
-          <p className="mt-2 flex-1 text-sm leading-relaxed text-white/65">
-            {p.blurb}
-          </p>
-          <ul className="mt-4 flex flex-wrap gap-2">
-            {p.tags.map((t) => (
-              <li
-                key={t}
-                className="rounded-full bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/80"
-              >
-                {t}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </Link>
+        </Link>
+      </motion.div>
     </motion.li>
   );
 }
@@ -306,7 +283,6 @@ export default function Portfolio() {
   const [cat, setCat] = useState("All");
   const list =
     cat === "All" ? projects : projects.filter((p) => p.category === cat);
-  const [first, ...rest] = list;
 
   return (
     <div className="bg-[#05070C] text-white">
@@ -357,32 +333,24 @@ export default function Portfolio() {
             {list.length} project{list.length === 1 ? "" : "s"} shown
           </p>
 
-          {!first ? (
+          {list.length === 0 ? (
             <p className="mt-10 text-white/65">
               No projects in this category yet.
             </p>
           ) : (
-            <>
-              <div className="mt-10">
-                <AnimatePresence mode="wait">
-                  <Feature key={first.slug} p={first} />
-                </AnimatePresence>
-              </div>
-              {rest.length > 0 && (
-                <motion.ul layout className="mt-8 grid gap-8 md:grid-cols-6">
-                  <AnimatePresence mode="popLayout">
-                    {rest.map((p, i) => (
-                      <Card
-                        key={p.slug}
-                        p={p}
-                        i={i}
-                        wide={(i % 2 === 0) === (Math.floor(i / 2) % 2 === 0)}
-                      />
-                    ))}
-                  </AnimatePresence>
-                </motion.ul>
-              )}
-            </>
+            <motion.ul
+              key={cat}
+              variants={grid}
+              initial={reduce ? false : "hidden"}
+              whileInView="show"
+              animate={reduce ? "show" : undefined}
+              viewport={{ once: true, amount: 0.08 }}
+              className="mt-10 grid items-stretch gap-8 md:grid-cols-2"
+            >
+              {list.map((p) => (
+                <Card key={p.slug} p={p} />
+              ))}
+            </motion.ul>
           )}
         </div>
       </section>
