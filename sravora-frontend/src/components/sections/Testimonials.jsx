@@ -12,12 +12,12 @@ const initials = (n) =>
     .join("")
     .toUpperCase();
 
-function Avatar({ t, className = "" }) {
+function Avatar({ t, className = "", small = false }) {
   const [bad, setBad] = useState(false);
   if (t.image && !bad) {
     return (
       <img
-        src={t.image}
+        src={small ? t.thumb : t.image}
         alt={t.name}
         loading="lazy"
         onError={() => setBad(true)}
@@ -65,6 +65,7 @@ function Wall() {
             </p>
             <div className="mt-5 flex items-center gap-3">
               <Avatar
+                small
                 t={t}
                 className="h-11 w-11 shrink-0 rounded-full text-sm"
               />
@@ -211,6 +212,7 @@ export default function Testimonials() {
                     className={`relative h-12 w-12 rounded-full transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan ${on ? "scale-110 ring-2 ring-cyan ring-offset-2 ring-offset-[#05070C]" : "opacity-50 hover:opacity-100"}`}
                   >
                     <Avatar
+                      small
                       t={x}
                       className="h-full w-full rounded-full text-xs"
                     />
