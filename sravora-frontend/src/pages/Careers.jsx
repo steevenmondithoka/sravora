@@ -193,6 +193,16 @@ export default function Careers() {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
   };
 
+  // Scroll to the section named in the link, e.g. /careers#internships
+  useEffect(() => {
+    if (!window.location.hash) return undefined;
+    const t = setTimeout(
+      () => scrollToSection(window.location.hash.slice(1)),
+      400,
+    );
+    return () => clearTimeout(t);
+  }, []);
+
   const openRoleModal = (roleValue = "general") => {
     setSelectedRole(roleValue);
     setApplyModalOpen(true);

@@ -1,4 +1,5 @@
 import useSeo from "../hooks/useSeo.js";
+import HiringPopup from "../components/sections/HiringPopup.jsx";
 import Hero from "../components/sections/Hero.jsx";
 import {
   Intro,
@@ -12,7 +13,6 @@ import {
   Faq,
   ContactCta,
 } from "../components/sections/HomeSections.jsx";
-import Testimonials from "../components/sections/Testimonials.jsx";
 
 export default function Home() {
   useSeo(
@@ -22,6 +22,7 @@ export default function Home() {
 
   return (
     <div className="bg-[#05070C] text-white">
+      <HiringPopup />
       <Hero />
       <Intro />
       <ServicesOverview />
@@ -31,7 +32,6 @@ export default function Home() {
       <ProcessTimeline />
       <TechStack />
       <EngagementModels />
-      <Testimonials />
       <Faq />
       <ContactCta />
     </div>
