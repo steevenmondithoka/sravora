@@ -5,6 +5,7 @@ import Footer from "./components/layout/Footer.jsx";
 import BackToTop from "./components/ui/BackToTop.jsx";
 import AppRoutes from "./routes/AppRoutes.jsx";
 import ChatWidget from "./components/chat/ChatWidget.jsx";
+import CookieConsent from "./components/layout/CookieConsent.jsx";
 
 const PORTAL_PREFIXES = ["/super-admin", "/admin", "/employee", "/student"];
 
@@ -40,6 +41,7 @@ export default function App() {
       {!isPortal && !isFullscreen && <Footer />}
       {!isPortal && !isFullscreen && <BackToTop />}
       {!isFullscreen && <ChatWidget mode={isPortal ? "portal" : "public"} />}
+      {!isPortal && <CookieConsent />}
     </div>
   );
 }
