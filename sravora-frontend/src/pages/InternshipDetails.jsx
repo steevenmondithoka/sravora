@@ -518,7 +518,7 @@ export default function InternshipDetails() {
   const motivationLength = formValues.motivation.trim().length;
 
   return (
-    <div className="overflow-x-hidden bg-[#05070C] pb-20 text-white lg:pb-0">
+    <div className="overflow-x-clip bg-[#05070C] pb-24 text-white lg:pb-0">
       {/* ───────── Cinematic Hero Banner ───────── */}
       <section className="relative overflow-hidden border-b border-white/10 bg-[#04060A]">
         <div
@@ -775,7 +775,7 @@ export default function InternshipDetails() {
                 key={secId}
                 type="button"
                 onClick={() => scrollToSection(secId)}
-                className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-4 text-xs sm:min-h-0 sm:py-1.5 font-semibold transition ${
                   activeSection === secId
                     ? "bg-electric text-white shadow-glow"
                     : "text-white/60 hover:bg-white/[0.06] hover:text-white"
@@ -787,10 +787,11 @@ export default function InternshipDetails() {
           </div>
           <Link
             to="/careers#internships"
-            className="hidden shrink-0 items-center gap-1 text-xs font-semibold text-white/60 transition hover:text-cyan sm:inline-flex"
+            aria-label="All internships"
+            className="order-first inline-flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-lg border border-white/10 text-xs font-semibold text-white/70 transition hover:text-cyan sm:order-none sm:border-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>All Internships</span>
+            <span className="hidden sm:inline">All Internships</span>
           </Link>
         </nav>
       </div>
@@ -1799,7 +1800,7 @@ export default function InternshipDetails() {
               disabled={downloadingBrochure}
               onClick={handleDownloadBrochure}
               aria-label="Download brochure PDF"
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-2.5 text-xs font-semibold text-white min-[400px]:px-3"
+              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-2.5 text-xs font-semibold text-white min-[400px]:px-3"
             >
               {downloadingBrochure ? (
                 <Loader2 className="h-4 w-4 animate-spin text-cyan" />
@@ -1811,7 +1812,7 @@ export default function InternshipDetails() {
             <button
               type="button"
               onClick={() => scrollToSection("apply-form")}
-              className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-electric px-3.5 text-xs font-bold text-white shadow-glow min-[400px]:px-4"
+              className="inline-flex h-11 shrink-0 items-center gap-1 rounded-xl bg-electric px-3.5 text-xs font-bold text-white shadow-glow min-[400px]:px-4"
             >
               <span>Apply</span>
               <ArrowRight className="h-3.5 w-3.5" />
