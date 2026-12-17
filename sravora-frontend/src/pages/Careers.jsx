@@ -1,13 +1,34 @@
-import { useCallback, useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
-import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Briefcase,
+  GraduationCap,
+  ArrowRight,
+  MapPin,
+  Clock,
+  Loader2,
+  X,
+  Users,
+  Rocket,
+  Award,
+  LayoutDashboard,
+  FileText,
+  Sparkles,
+  MessageSquare,
+  BadgeCheck,
+  Check,
+  Zap,
+} from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
+import Reveal from "../components/ui/Reveal.jsx";
 import FormShell from "../components/forms/FormShell.jsx";
 import Button from "../components/ui/Button.jsx";
-import Accordion from "../components/ui/Accordion.jsx";
-import { careerFaqs } from "../data/careerLife.js";
 import InternshipSection from "../components/sections/InternshipSection.jsx";
+import PhotoMosaic from "../components/sections/PhotoMosaic.jsx";
+import Accordion from "../components/ui/Accordion.jsx";
+import { lifeGallery, careerFaqs } from "../data/careerLife.js";
+import { about } from "../data/company.js";
 import { apiRequest } from "../services/apiClient.js";
 
 const urlOk = (v) => !v || /^https?:\/\/\S+\.\S+/.test(v);
@@ -34,495 +55,919 @@ const schema = z.object({
     .max(3000, "Please keep it under 3000 characters."),
 });
 
-const TABS = [
-  ["all", "All positions"],
-  ["job", "Jobs"],
-  ["intern", "Internships"],
+const hiringSteps = [
+  [
+    FileText,
+    "Apply online",
+    "Send your details and a resume or portfolio link.",
+  ],
+  [Sparkles, "Profile review", "Our team reviews your skills and experience."],
+  [
+    MessageSquare,
+    "Conversation",
+    "If there is a fit, we get in touch to talk.",
+  ],
+  [
+    BadgeCheck,
+    "Decision",
+    "You hear back about the outcome of your application.",
+  ],
 ];
-const unique = (list) => [...new Set(list.filter(Boolean))].sort();
 
-const fromJob = (o) => ({
-  id: o._id,
-  kind: "job",
-  title: o.title,
-  category: o.type,
-  place: o.location,
-  summary: o.summary,
-  responsibilities: o.responsibilities,
-  requirements: o.requirements,
-});
+const jumpLinks = [
+  ["full-time-roles", "Open roles"],
+  ["culture", "Culture"],
+  ["hiring-process", "Hiring"],
+  ["life", "Life here"],
+  ["internships", "Internships"],
+  ["faq", "FAQ"],
+];
 
-const fromProgramme = (p) => {
-  const fee = p.programmeFee;
-  return {
-    id: p._id,
-    kind: "intern",
-    title: p.title,
-    category: (p.domain || "").trim(),
-    place: p.trainingFormat === "To be announced" ? "" : p.trainingFormat,
-    summary: p.description,
-    duration: p.duration || "Duration to be announced",
-    fee:
-      fee?.amount != null
-        ? `${fee.currency || "INR"} ${fee.amount}`
-        : fee?.feeNote,
-  };
-};
-
-function Select({ label, value, onChange, options }) {
-  return (
-    <label className="relative block">
-      <span className="sr-only">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-12 w-full appearance-none rounded-xl border border-white/15 bg-[#101827] pl-4 pr-10 text-base text-white focus:border-cyan focus:outline-none sm:text-sm"
-      >
-        <option value="">{label}</option>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        aria-hidden="true"
-        className="pointer-events-none absolute right-3 top-4 h-4 w-4 text-white/60"
-      />
-    </label>
-  );
-}
-
-function BulletList({ title, items }) {
-  if (!items?.length) return null;
-  return (
-    <div>
-      <h4 className="text-sm font-bold text-white">{title}</h4>
-      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-white/70">
-        {items.map((t) => (
-          <li key={t}>{t}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function Position({ item, open, onToggle, onApply }) {
-  const intern = item.kind === "intern";
-  const meta = [item.category, item.place, item.duration].filter(Boolean);
-  return (
-    <li
-      className={`list-none rounded-2xl border bg-[#0B1120] transition-colors ${open ? "border-electric" : "border-white/10 hover:border-white/30"}`}
-    >
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex w-full items-start gap-4 p-4 text-left sm:p-6"
-      >
-        <span className="min-w-0 flex-1">
-          <span
-            className={`inline-block rounded-md px-2 py-0.5 text-xs font-semibold ${intern ? "bg-cyan/15 text-cyan" : "bg-electric/20 text-[#A9B8FF]"}`}
-          >
-            {intern ? "Paid internship" : "Job"}
-          </span>
-          <span className="mt-2 block break-words text-lg font-bold text-white">
-            {item.title}
-          </span>
-          <span className="mt-2 flex flex-wrap gap-2 text-xs text-white/60">
-            {meta.map((m, i) => (
-              <span
-                key={i}
-                className="rounded-full border border-white/10 px-2.5 py-1"
-              >
-                {m}
-              </span>
-            ))}
-          </span>
-        </span>
-        <ChevronDown
-          aria-hidden="true"
-          className={`mt-1 h-5 w-5 shrink-0 text-white/50 transition-transform ${open ? "rotate-180" : ""}`}
-        />
-      </button>
-      {open && (
-        <div className="space-y-5 border-t border-white/10 p-4 sm:p-6">
-          <p className="whitespace-pre-line text-sm leading-relaxed text-white/70">
-            {item.summary}
-          </p>
-          <div className="grid gap-5 md:grid-cols-2">
-            <BulletList
-              title="What you will do"
-              items={item.responsibilities}
-            />
-            <BulletList title="What we look for" items={item.requirements} />
-          </div>
-          {intern && item.fee && (
-            <p className="text-sm text-white/70">
-              Programme fee: <strong className="text-white">{item.fee}</strong>
-            </p>
-          )}
-          {intern ? (
-            <Button
-              to={`/internships/${item.id}`}
-              className="w-full justify-center sm:w-auto"
-            >
-              View details and apply
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              onClick={() => onApply(item.title)}
-              className="w-full justify-center sm:w-auto"
-            >
-              Apply for this job
-            </Button>
-          )}
-        </div>
-      )}
-    </li>
-  );
-}
+const studentPerks = [
+  [Users, "Mentor guidance"],
+  [Rocket, "Real project work"],
+  [LayoutDashboard, "Progress tracking"],
+  [Award, "Completion certificate"],
+];
 
 export default function Careers() {
   useSeo(
     "Careers",
-    "Search jobs and internships at SRAVORA Technologies and apply online.",
+    "Work with SRAVORA Technologies. Explore full-time openings or apply for our internship program.",
   );
-  const { hash, key } = useLocation();
 
-  const [jobs, setJobs] = useState([]);
-  const [programmes, setProgrammes] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState("all");
+  const [openings, setOpenings] = useState([]);
+  const [loadingOpenings, setLoadingOpenings] = useState(true);
+  const [selectedId, setSelectedId] = useState("");
+  const [typeFilter, setTypeFilter] = useState("All");
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const [place, setPlace] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [openId, setOpenId] = useState(null);
-  const [applyRole, setApplyRole] = useState(null);
+  const [applyModalOpen, setApplyModalOpen] = useState(false);
+  const [selectedRole, setSelectedRole] = useState("general");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const [j, p] = await Promise.allSettled([
-      apiRequest("/careers/openings/public"),
-      apiRequest("/internships/public"),
-    ]);
-    setJobs(j.value?.data?.openings || []);
-    setProgrammes(p.value?.data?.internships || []);
-    setFailed(j.status === "rejected" || p.status === "rejected");
-    setLoading(false);
+  useEffect(() => {
+    let active = true;
+    setLoadingOpenings(true);
+    apiRequest("/careers/openings/public")
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res.data?.openings) ? res.data.openings : [];
+        setOpenings(list);
+        if (list[0]?._id) setSelectedId(list[0]._id);
+      })
+      .catch(() => {
+        if (active) setOpenings([]);
+      })
+      .finally(() => {
+        if (active) setLoadingOpenings(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const openingTypes = useMemo(
+    () => ["All", ...new Set(openings.map((o) => o.type).filter(Boolean))],
+    [openings],
+  );
+  const visibleOpenings = useMemo(
+    () =>
+      openings.filter(
+        (o) =>
+          (typeFilter === "All" || o.type === typeFilter) &&
+          `${o.title} ${o.location} ${o.summary}`
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()),
+      ),
+    [openings, typeFilter, query],
+  );
+  const selectedOpening =
+    visibleOpenings.find((o) => o._id === selectedId) ||
+    visibleOpenings[0] ||
+    null;
 
-  const clearFilters = () => {
-    setQuery("");
-    setCategory("");
-    setPlace("");
-  };
-  const chooseTab = (next) => {
-    setTab(next);
-    setCategory("");
-    setPlace("");
-    setOpenId(null);
-  };
-  const showPositions = (next) => {
-    chooseTab(next);
-    clearFilters();
-    document
-      .getElementById("positions")
-      ?.scrollIntoView({ behavior: "smooth" });
+  const fields = useMemo(
+    () => [
+      {
+        name: "name",
+        label: "Full name",
+        type: "text",
+        auto: "name",
+        required: true,
+      },
+      {
+        name: "email",
+        label: "Email",
+        type: "email",
+        auto: "email",
+        required: true,
+      },
+      { name: "phone", label: "Phone", type: "tel", auto: "tel" },
+      {
+        name: "role",
+        label: "Full-time role",
+        type: "select",
+        required: true,
+        options: [
+          ["general", "General full-time application"],
+          ...openings.map((o) => [o.title, o.title]),
+        ],
+      },
+      {
+        name: "link",
+        label: "Resume or portfolio link",
+        type: "url",
+        hint: "A link to your resume, GitHub or LinkedIn.",
+      },
+      {
+        name: "message",
+        label: "About you",
+        type: "textarea",
+        required: true,
+        hint: "Your experience, skills and what you want to work on.",
+      },
+    ],
+    [openings],
+  );
+
+  const scrollToSection = (id) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
   };
 
-  // Keeps existing /careers#internships links working.
-  useEffect(() => {
-    if (hash === "#internships") showPositions("intern");
-  }, [hash, key]);
+  const openRoleModal = (roleValue = "general") => {
+    setSelectedRole(roleValue);
+    setApplyModalOpen(true);
+  };
 
   useEffect(() => {
-    if (applyRole === null) return undefined;
-    document.body.style.overflow = "hidden";
-    const onKey = (e) => e.key === "Escape" && setApplyRole(null);
-    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = applyModalOpen ? "hidden" : "";
+    const onKey = (e) => {
+      if (e.key === "Escape") setApplyModalOpen(false);
+    };
+    if (applyModalOpen) document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = "";
       document.removeEventListener("keydown", onKey);
     };
-  }, [applyRole]);
+  }, [applyModalOpen]);
 
-  const all = [...jobs.map(fromJob), ...programmes.map(fromProgramme)];
-  const inTab = all.filter((i) => tab === "all" || i.kind === tab);
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const results = inTab.filter((i) => {
-    const text =
-      `${i.title} ${i.category} ${i.place} ${i.summary}`.toLowerCase();
-    return (
-      words.every((w) => text.includes(w)) &&
-      (!category || i.category === category) &&
-      (!place || i.place === place)
+  const activeRoleTitle =
+    selectedRole === "general" ? "General Full-Time Role" : selectedRole;
+
+  const values = about?.values || [];
+
+  const [activeSection, setActiveSection] = useState("");
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return undefined;
+    const els = jumpLinks
+      .map(([id]) => document.getElementById(id))
+      .filter(Boolean);
+    if (els.length === 0) return undefined;
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) setActiveSection(e.target.id);
+        });
+      },
+      { rootMargin: "-40% 0px -55% 0px" },
     );
-  });
-  const filtered = query || category || place;
-
-  const fields = [
-    {
-      name: "name",
-      label: "Full name",
-      type: "text",
-      auto: "name",
-      required: true,
-    },
-    {
-      name: "email",
-      label: "Email",
-      type: "email",
-      auto: "email",
-      required: true,
-    },
-    { name: "phone", label: "Phone", type: "tel", auto: "tel" },
-    {
-      name: "role",
-      label: "Role",
-      type: "select",
-      required: true,
-      options: [
-        ["general", "General application"],
-        ...jobs.map((o) => [o.title, o.title]),
-      ],
-    },
-    {
-      name: "link",
-      label: "Resume or portfolio link",
-      type: "url",
-      hint: "A link to your resume, GitHub or LinkedIn.",
-    },
-    {
-      name: "message",
-      label: "About you",
-      type: "textarea",
-      required: true,
-      hint: "Your experience, skills and what you want to work on.",
-    },
-  ];
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [values.length, loadingOpenings]);
 
   return (
     <div className="bg-[#05070C] text-white">
-      <header className="border-b border-white/10 bg-[#101827]">
-        <div className="container-x py-10 sm:py-16">
-          <h1 className="max-w-2xl text-3xl font-extrabold tracking-tight sm:text-5xl">
-            Find your place at SRAVORA
-          </h1>
-          <p className="mt-3 max-w-xl text-white/70">
-            Search open jobs and paid internship programmes in one place.
-          </p>
+      {/* ───────── Hero ───────── */}
+      <section className="relative overflow-hidden border-b border-white/10 bg-[#04060A]">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 opacity-[0.05]"
+          style={{
+            backgroundImage:
+              "linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)",
+            backgroundSize: "56px 56px",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-electric/25 blur-[120px]"
+        />
 
-          <div className="mt-7 flex gap-2">
-            <label className="relative block min-w-0 flex-1">
-              <span className="sr-only">Search positions</span>
-              <Search
-                aria-hidden="true"
-                className="absolute left-4 top-4 h-4 w-4 text-white/50"
-              />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter") return;
-                  e.currentTarget.blur();
-                  document
-                    .getElementById("positions")
-                    ?.scrollIntoView({ behavior: "smooth" });
-                }}
-                placeholder="Search by title or skill"
-                className="h-12 w-full rounded-xl border border-white/15 bg-[#05070C] pl-11 pr-3 text-base text-white placeholder:text-white/40 focus:border-cyan focus:outline-none"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => setFiltersOpen((v) => !v)}
-              aria-expanded={filtersOpen}
-              aria-label="Filters"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 sm:hidden"
-            >
-              <SlidersHorizontal className="h-5 w-5" />
-            </button>
-          </div>
-          <div
-            className={`mt-2 gap-2 sm:grid sm:grid-cols-2 ${filtersOpen ? "grid" : "hidden"}`}
+        <div className="container-x relative grid gap-12 py-16 sm:py-24 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           >
-            <Select
-              label={
-                tab === "job"
-                  ? "All job types"
-                  : tab === "intern"
-                    ? "All domains"
-                    : "All types and domains"
-              }
-              value={category}
-              onChange={setCategory}
-              options={unique(inTab.map((i) => i.category))}
-            />
-            <Select
-              label="All locations and formats"
-              value={place}
-              onChange={setPlace}
-              options={unique(inTab.map((i) => i.place))}
-            />
-          </div>
-        </div>
-      </header>
-
-      <section id="positions" className="scroll-mt-16 sm:scroll-mt-[72px]">
-        <div className="sticky top-16 z-30 border-b border-white/10 bg-[#05070C]/95 backdrop-blur sm:top-[72px]">
-          <div className="container-x grid grid-cols-3 gap-1 py-2 sm:flex">
-            {TABS.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => chooseTab(id)}
-                aria-pressed={tab === id}
-                className={`min-h-[44px] rounded-lg px-2 text-sm font-semibold sm:px-5 ${tab === id ? "bg-electric text-white" : "text-white/60 hover:bg-white/5"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="container-x min-h-[50vh] py-6 sm:py-10">
-          <div className="mb-4 flex items-center justify-between gap-3 text-sm text-white/60">
-            <p role="status">
-              {loading
-                ? "Loading positions…"
-                : `${results.length} ${results.length === 1 ? "position" : "positions"}`}
+            <p className="inline-flex items-center gap-2 rounded-full border border-cyan/30 bg-cyan/10 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+              <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Careers at SRAVORA</span>
             </p>
-            {filtered && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="min-h-[44px] font-semibold text-cyan"
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
-
-          {!loading && failed && (
-            <p className="mb-4 rounded-xl border border-white/15 p-4 text-sm text-white/70">
-              Some positions could not be loaded.{" "}
-              <button
-                type="button"
-                onClick={load}
-                className="font-semibold text-cyan underline"
-              >
-                Try again
-              </button>
+            <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
+              Build software that matters,{" "}
+              <span className="text-gradient">with people who care.</span>
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-white/70 sm:text-lg">
+              Join a focused engineering studio where clear thinking,
+              craftsmanship and ownership come first. Whether you are
+              experienced or just starting out, there is a place to grow.
             </p>
-          )}
-
-          {loading ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((n) => (
-                <div
-                  key={n}
-                  className="h-28 animate-pulse rounded-2xl bg-white/5"
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button
+                type="button"
+                onClick={() => scrollToSection("full-time-roles")}
+                className="group"
+              >
+                <span>See open roles</span>
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
                 />
-              ))}
+              </Button>
+              <Button
+                type="button"
+                variant="onDark"
+                onClick={() => scrollToSection("internships")}
+              >
+                <GraduationCap
+                  className="h-4 w-4 text-cyan"
+                  aria-hidden="true"
+                />
+                <span>Internships for students</span>
+              </Button>
             </div>
-          ) : results.length ? (
-            <ul className="space-y-3">
-              {results.map((item) => (
-                <Position
-                  key={item.id}
-                  item={item}
-                  open={openId === item.id}
-                  onToggle={() =>
-                    setOpenId(openId === item.id ? null : item.id)
-                  }
-                  onApply={setApplyRole}
-                />
+            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2.5 text-sm text-white/60">
+              {[
+                "Mentor-led growth",
+                "Real project work",
+                "Clear hiring process",
+              ].map((t) => (
+                <li key={t} className="flex list-none items-center gap-2">
+                  <Check className="h-4 w-4 text-cyan" aria-hidden="true" />
+                  <span>{t}</span>
+                </li>
               ))}
             </ul>
-          ) : (
-            !failed && (
-              <p className="rounded-2xl border border-dashed border-white/20 p-8 text-center text-white/60">
-                {filtered
-                  ? "No positions match your search. Clear the filters to see everything."
-                  : "Nothing is open here right now. Please check back soon."}
-              </p>
-            )
-          )}
+          </motion.div>
 
-          <div className="mt-6 flex flex-col gap-3 rounded-2xl bg-[#101827] p-5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-white/70">
-              Don’t see the right role? Send us a general application.
-            </p>
-            <Button
-              type="button"
-              onClick={() => setApplyRole("general")}
-              className="justify-center"
-            >
-              General application
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      <InternshipSection onBrowse={() => showPositions("intern")} />
-
-      <section className="py-12">
-        <div className="container-x max-w-3xl">
-          <h2 className="mb-4 text-2xl font-extrabold">Common questions</h2>
-          <Accordion items={careerFaqs} />
-        </div>
-      </section>
-
-      {applyRole !== null && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Job application"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center sm:p-6"
-        >
-          <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-white/15 bg-[#0A0F1C] px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:rounded-3xl sm:px-8">
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-[#0A0F1C] py-4">
-              <h3 className="text-lg font-extrabold">
-                {applyRole === "general" ? "General application" : applyRole}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setApplyRole(null)}
-                aria-label="Close application form"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <FormShell
-              type="career"
-              schema={schema}
-              fields={fields}
-              defaultValues={{
-                name: "",
-                email: "",
-                phone: "",
-                role: applyRole,
-                link: "",
-                message: "",
-              }}
-              presetField={{ name: "role", value: applyRole }}
-              submitLabel="Submit application"
-              successTitle="Application sent"
-              successText="Thank you for applying. Our team will review your profile and reach out if there is a fit."
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.6,
+              delay: 0.12,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-[#0F1830]/95 to-[#080C16]/95 p-6 shadow-2xl shadow-black/50 backdrop-blur sm:p-7"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan/70 to-transparent"
             />
+            <div className="flex items-end justify-between gap-4 border-b border-white/10 pb-5">
+              <div>
+                <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-white/55">
+                  <span className="relative flex h-2 w-2" aria-hidden="true">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan/70" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-cyan" />
+                  </span>
+                  Hiring now
+                </p>
+                <p className="mt-2 bg-gradient-to-b from-white to-[#B9C4FF] bg-clip-text text-5xl font-extrabold text-transparent">
+                  {loadingOpenings ? "…" : openings.length}
+                </p>
+                <p className="text-sm text-white/55">
+                  {openings.length === 1 ? "open position" : "open positions"}
+                </p>
+              </div>
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-electric to-cyan text-white">
+                <Briefcase className="h-6 w-6" aria-hidden="true" />
+              </span>
+            </div>
+
+            {openings.length > 0 ? (
+              <ul className="mt-4 space-y-2">
+                {openings.slice(0, 3).map((o) => (
+                  <li key={o._id} className="list-none">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTypeFilter("All");
+                        setQuery("");
+                        setSelectedId(o._id);
+                        scrollToSection("full-time-roles");
+                      }}
+                      className="group flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left transition hover:border-electric/50 hover:bg-white/[0.06]"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-bold text-white">
+                          {o.title}
+                        </span>
+                        <span className="block truncate text-xs text-white/50">
+                          {o.type} · {o.location}
+                        </span>
+                      </span>
+                      <ArrowRight
+                        className="h-4 w-4 shrink-0 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-cyan"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              !loadingOpenings && (
+                <p className="mt-4 text-sm leading-relaxed text-white/60">
+                  No open roles at the moment, but we always welcome a general
+                  application.
+                </p>
+              )
+            )}
+
+            <button
+              type="button"
+              onClick={() => openRoleModal("general")}
+              className="mt-5 text-sm font-semibold text-cyan transition hover:text-white"
+            >
+              Send a general application →
+            </button>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ───────── In-page navigation ───────── */}
+      <div className="sticky top-16 z-30 border-b border-white/10 bg-[#05070C]/85 backdrop-blur-xl sm:top-[72px]">
+        <nav
+          aria-label="On this page"
+          className="container-x flex gap-1.5 overflow-x-auto py-2.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {jumpLinks.map(([id, label]) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection(id);
+              }}
+              aria-current={activeSection === id ? "true" : undefined}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                activeSection === id
+                  ? "bg-electric text-white shadow-glow"
+                  : "text-white/60 hover:bg-white/[0.06] hover:text-white"
+              }`}
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+      </div>
+
+      {/* ───────── Two paths ───────── */}
+      <section className="border-b border-white/10 bg-[#05070C] py-14 sm:py-20">
+        <div className="container-x">
+          <Reveal className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+              Choose your path
+            </p>
+            <h2 className="mt-2 text-3xl font-extrabold text-white sm:text-4xl">
+              Two ways to join us
+            </h2>
+          </Reveal>
+
+          <div className="mt-10 grid gap-5 lg:grid-cols-2">
+            <Reveal>
+              <div className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#0C1426] to-[#090D16] p-7 transition duration-300 hover:-translate-y-1 hover:border-electric/40 sm:p-9">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-electric/15 text-electric">
+                  <Briefcase className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <h3 className="mt-5 text-2xl font-extrabold text-white">
+                  Full-time roles
+                </h3>
+                <p className="mt-2 flex-1 text-sm leading-relaxed text-white/65 sm:text-base">
+                  For developers and designers who want to own real work in a
+                  small, focused team.
+                </p>
+                <ul className="mt-5 flex flex-wrap gap-2">
+                  {["Engineering", "Design", "Full-time"].map((t) => (
+                    <li
+                      key={t}
+                      className="list-none rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-semibold text-white/70"
+                    >
+                      {t}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("full-time-roles")}
+                  className="group mt-6 inline-flex items-center gap-2 self-start text-sm font-bold text-white"
+                >
+                  <span>View open roles</span>
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </Reveal>
+
+            <Reveal delay={0.08}>
+              <div className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-electric/40 bg-gradient-to-br from-electric/25 via-[#0A1128] to-cyan/20 p-7 shadow-glow transition duration-300 hover:-translate-y-1 hover:border-cyan/60 sm:p-9">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-cyan/20 blur-[70px]"
+                />
+                <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#05070C]">
+                  <GraduationCap className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <h3 className="mt-5 text-2xl font-extrabold text-white">
+                  Internship programme
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-white/75 sm:text-base">
+                  A paid, mentor-guided programme for students and freshers to
+                  build real projects and earn a certificate.
+                </p>
+                <ul className="mt-5 grid flex-1 grid-cols-2 gap-x-4 gap-y-2.5">
+                  {studentPerks.map(([PerkIcon, label]) => (
+                    <li
+                      key={label}
+                      className="flex list-none items-center gap-2 text-sm text-white/85"
+                    >
+                      <PerkIcon
+                        className="h-4 w-4 shrink-0 text-cyan"
+                        aria-hidden="true"
+                      />
+                      <span>{label}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("internships")}
+                  className="group mt-6 inline-flex items-center gap-2 self-start rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05070C] transition hover:bg-cyan"
+                >
+                  <span>Explore internships</span>
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </Reveal>
           </div>
         </div>
+      </section>
+
+      {/* ───────── Open roles: list + detail ───────── */}
+      <section
+        id="full-time-roles"
+        className="scroll-mt-32 border-b border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18] py-14 sm:py-20"
+      >
+        <div className="container-x">
+          <Reveal>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+                  Full-time positions
+                </p>
+                <h2 className="mt-2 text-3xl font-extrabold text-white sm:text-4xl">
+                  Current openings
+                </h2>
+              </div>
+              <div className="grid w-full gap-3 sm:grid-cols-[1fr_16rem]">
+                <input
+                  type="search"
+                  aria-label="Search open roles"
+                  placeholder="Search open roles"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="h-12 w-full min-w-0 rounded-xl border border-white/15 bg-[#0A0F1C] px-4 text-base text-white focus:border-cyan focus:outline-none sm:text-sm"
+                />
+                <select
+                  aria-label="All job types"
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value)}
+                  className="h-12 w-full min-w-0 rounded-xl border border-white/15 bg-[#0A0F1C] px-4 text-base text-white focus:border-cyan focus:outline-none sm:text-sm"
+                >
+                  {openingTypes.map((t) => (
+                    <option key={t} value={t}>
+                      {t === "All" ? "All job types" : t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </Reveal>
+
+          {loadingOpenings ? (
+            <div className="mt-10 flex items-center gap-3 text-sm text-white/60">
+              <Loader2 className="h-5 w-5 animate-spin text-cyan" />
+              <span>Loading open positions…</span>
+            </div>
+          ) : openings.length === 0 ? (
+            <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.025] p-6 sm:flex-row sm:items-center">
+              <p className="text-white/70">
+                There are no open full-time positions right now, but we always
+                welcome general applications.
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => openRoleModal("general")}
+                className="shrink-0"
+              >
+                General application
+              </Button>
+            </div>
+          ) : (
+            <div className="mt-10 grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
+              <ul className="space-y-2.5 lg:max-h-[34rem] lg:overflow-y-auto lg:pr-1">
+                {visibleOpenings.length === 0 && (
+                  <li className="list-none text-sm text-white/60">
+                    No roles match your search.
+                  </li>
+                )}
+                {visibleOpenings.map((o) => {
+                  const active = selectedOpening?._id === o._id;
+                  return (
+                    <li key={o._id} className="list-none">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(o._id)}
+                        aria-current={active}
+                        className={`flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition duration-200 ${
+                          active
+                            ? "border-electric/70 bg-gradient-to-r from-electric/20 to-electric/5 shadow-glow"
+                            : "border-white/10 bg-white/[0.025] hover:border-white/25 hover:bg-white/[0.05]"
+                        }`}
+                      >
+                        <span
+                          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                            active
+                              ? "bg-gradient-to-br from-electric to-cyan text-white"
+                              : "bg-[#05070C] text-cyan"
+                          }`}
+                        >
+                          <Briefcase className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-bold text-white">
+                            {o.title}
+                          </span>
+                          <span className="mt-0.5 block truncate text-xs text-white/55">
+                            {o.type} · {o.location}
+                          </span>
+                        </span>
+                        <ArrowRight
+                          className={`h-4 w-4 shrink-0 transition ${
+                            active ? "text-cyan" : "text-white/25"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="lg:sticky lg:top-24 lg:self-start">
+                <AnimatePresence mode="wait">
+                  {selectedOpening && (
+                    <motion.article
+                      key={selectedOpening._id}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.22 }}
+                      className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-[#0E162B] to-[#090D18] p-6 shadow-soft sm:p-8"
+                    >
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-electric/70 to-transparent"
+                      />
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan/30 bg-cyan/10 px-3 py-1 text-cyan">
+                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                          {selectedOpening.type}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-white/75">
+                          <MapPin
+                            className="h-3.5 w-3.5 text-cyan"
+                            aria-hidden="true"
+                          />
+                          {selectedOpening.location}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-4 text-2xl font-extrabold text-white sm:text-3xl">
+                        {selectedOpening.title}
+                      </h3>
+                      <p className="mt-3 text-sm leading-relaxed text-white/70 sm:text-base">
+                        {selectedOpening.summary}
+                      </p>
+
+                      <div className="mt-7 grid gap-7 sm:grid-cols-2">
+                        {selectedOpening.responsibilities?.length > 0 && (
+                          <div>
+                            <h4 className="text-xs font-bold uppercase tracking-widest text-cyan">
+                              What you will do
+                            </h4>
+                            <ul className="mt-3 space-y-2.5 text-sm text-white/75">
+                              {selectedOpening.responsibilities.map((r) => (
+                                <li key={r} className="flex gap-2.5">
+                                  <Check
+                                    className="mt-0.5 h-4 w-4 shrink-0 text-cyan"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{r}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {selectedOpening.requirements?.length > 0 && (
+                          <div>
+                            <h4 className="text-xs font-bold uppercase tracking-widest text-electric">
+                              What we look for
+                            </h4>
+                            <ul className="mt-3 space-y-2.5 text-sm text-white/75">
+                              {selectedOpening.requirements.map((r) => (
+                                <li key={r} className="flex gap-2.5">
+                                  <Check
+                                    className="mt-0.5 h-4 w-4 shrink-0 text-electric"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{r}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6">
+                        <p className="text-xs text-white/45">
+                          Not sure it fits? You can still send a general
+                          application.
+                        </p>
+                        <Button
+                          type="button"
+                          onClick={() => openRoleModal(selectedOpening.title)}
+                          className="group"
+                        >
+                          <span>Apply for this role</span>
+                          <ArrowRight
+                            className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      </div>
+                    </motion.article>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ───────── How we work (bento) ───────── */}
+      {values.length > 0 && (
+        <section
+          id="culture"
+          className="scroll-mt-32 border-b border-white/10 bg-[#05070C] py-14 sm:py-20"
+        >
+          <div className="container-x">
+            <Reveal className="max-w-2xl">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+                Culture
+              </p>
+              <h2 className="mt-2 text-3xl font-extrabold text-white sm:text-4xl">
+                How we work
+              </h2>
+            </Reveal>
+
+            <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {values.map(([t, d], i) => (
+                <Reveal
+                  key={t}
+                  delay={i * 0.05}
+                  className={i === 0 ? "lg:col-span-2" : ""}
+                >
+                  <li
+                    className={`h-full list-none rounded-3xl border p-7 transition duration-300 hover:-translate-y-1 ${
+                      i === 0
+                        ? "border-electric/40 bg-gradient-to-br from-electric/20 via-[#0A1128] to-[#090D16]"
+                        : "border-white/10 bg-white/[0.025] hover:border-white/25"
+                    }`}
+                  >
+                    <span className="bg-gradient-to-br from-electric to-cyan bg-clip-text text-4xl font-black leading-none text-transparent opacity-80">
+                      0{i + 1}
+                    </span>
+                    <h3 className="mt-3 text-xl font-extrabold text-white">
+                      {t}
+                    </h3>
+                    <p className="mt-2 max-w-md text-sm leading-relaxed text-white/65">
+                      {d}
+                    </p>
+                  </li>
+                </Reveal>
+              ))}
+            </ul>
+          </div>
+        </section>
       )}
+
+      {/* ───────── Hiring process ───────── */}
+      <section
+        id="hiring-process"
+        className="scroll-mt-32 border-b border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18] py-14 sm:py-20"
+      >
+        <div className="container-x">
+          <Reveal className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+              Hiring process
+            </p>
+            <h2 className="mt-2 text-3xl font-extrabold text-white sm:text-4xl">
+              How applying works
+            </h2>
+          </Reveal>
+
+          <ol className="relative mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+            {hiringSteps.map(([StepIcon, t, d], i) => (
+              <Reveal key={t} delay={i * 0.06} className="h-full">
+                <li className="relative h-full list-none rounded-2xl border border-white/10 bg-white/[0.025] p-6 transition duration-300 hover:-translate-y-1 hover:border-electric/40">
+                  <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-electric/30 to-cyan/20 text-cyan">
+                    <StepIcon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <p className="mt-4 font-mono text-xs font-bold text-white/40">
+                    STEP 0{i + 1}
+                  </p>
+                  <h3 className="mt-1 text-lg font-bold text-white">{t}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-white/60">
+                    {d}
+                  </p>
+                </li>
+              </Reveal>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* ───────── Life at SRAVORA ───────── */}
+      <section
+        id="life"
+        className="scroll-mt-32 border-b border-white/10 bg-[#05070C] py-14 sm:py-20"
+      >
+        <div className="container-x">
+          <PhotoMosaic
+            eyebrow="Life at SRAVORA"
+            title="A look at how we work together"
+            text="Small team, clear ownership and a lot of learning from each other."
+            items={lifeGallery}
+          />
+        </div>
+      </section>
+
+      <InternshipSection />
+
+      {/* ───────── FAQ ───────── */}
+      <section
+        id="faq"
+        className="scroll-mt-32 border-t border-white/10 bg-gradient-to-b from-[#05070C] to-[#080D18] py-14 sm:py-20"
+      >
+        <div className="container-x grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+          <Reveal className="lg:sticky lg:top-40 lg:self-start">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+              FAQ
+            </p>
+            <h2 className="mt-2 text-3xl font-extrabold text-white sm:text-4xl">
+              Questions, answered
+            </h2>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/65 sm:text-base">
+              Quick answers about applying, the hiring process and the
+              internship programme.
+            </p>
+          </Reveal>
+          <Reveal delay={0.08}>
+            <Accordion items={careerFaqs} />
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ───────── Closing CTA ───────── */}
+      <section className="bg-[#05070C] py-14 sm:py-20">
+        <div className="container-x">
+          <Reveal>
+            <div className="relative flex flex-col items-start justify-between gap-6 overflow-hidden rounded-3xl border border-electric/30 bg-gradient-to-r from-[#0C1426] via-[#0A1128] to-[#0A1A24] p-8 sm:flex-row sm:items-center sm:p-12">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-electric/25 blur-[100px]"
+              />
+              <div className="relative max-w-xl">
+                <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-cyan/30 bg-cyan/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan">
+                  <Zap className="h-3 w-3" aria-hidden="true" />
+                  Open door
+                </span>
+                <h2 className="text-2xl font-extrabold text-white sm:text-3xl">
+                  Don&apos;t see the right role?
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-white/65 sm:text-base">
+                  Tell us about yourself and what you want to work on. We read
+                  every application.
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => openRoleModal("general")}
+                className="group relative shrink-0"
+              >
+                <span>Send general application</span>
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Button>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      <AnimatePresence>
+        {applyModalOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="career-modal-title"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+          >
+            <motion.div
+              aria-hidden="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setApplyModalOpen(false)}
+              className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+            />
+
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="relative z-10 max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/15 bg-[#0A0F1C] p-6 shadow-2xl shadow-black sm:p-8"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-electric/70 to-transparent"
+              />
+
+              <div className="mb-6 flex items-start justify-between gap-4 border-b border-white/10 pb-5">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan">
+                    Full-Time Application
+                  </p>
+                  <h3
+                    id="career-modal-title"
+                    className="mt-1 text-xl font-extrabold text-white sm:text-2xl"
+                  >
+                    {activeRoleTitle}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setApplyModalOpen(false)}
+                  aria-label="Close application form"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-white/75 transition hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <FormShell
+                type="career"
+                schema={schema}
+                fields={fields}
+                defaultValues={{
+                  name: "",
+                  email: "",
+                  phone: "",
+                  role: selectedRole,
+                  link: "",
+                  message: "",
+                }}
+                presetField={
+                  selectedRole
+                    ? { name: "role", value: selectedRole }
+                    : undefined
+                }
+                submitLabel="Submit Application"
+                successTitle="Application sent"
+                successText="Thank you for applying. Our team will review your profile and reach out if there is a fit."
+              />
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
