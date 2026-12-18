@@ -42,6 +42,12 @@ const EMAIL_LOGO_CANDIDATES = [
   path.resolve(__dirname, "../assets/logo.png"),
 ].filter(Boolean);
 
+const MSME_LOGO_CANDIDATES = [
+  process.env.MSME_LOGO_PATH,
+  path.resolve(__dirname, "../assets/msme_logo.png"),
+  path.resolve(__dirname, "../assets/msme_logo.jpg"),
+].filter(Boolean);
+
 const app = express();
 
 app.set("trust proxy", 1);
@@ -90,6 +96,13 @@ app.get("/email-assets/logo.png", (_req, res) => {
   if (!file) return res.status(404).end();
   res.set("Cache-Control", "public, max-age=86400");
   return res.type("png").sendFile(file);
+});
+
+app.get("/email-assets/msme-logo.png", (_req, res) => {
+  const file = MSME_LOGO_CANDIDATES.find((f) => fs.existsSync(f));
+  if (!file) return res.status(404).end();
+  res.set("Cache-Control", "public, max-age=86400");
+  return res.sendFile(file);
 });
 
 app.use("/api", apiLimiter);

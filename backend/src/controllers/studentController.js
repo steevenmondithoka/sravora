@@ -12,6 +12,7 @@ import { parsePagination, buildPaginationMeta } from "../utils/pagination.js";
 import { generateUniqueModelId } from "../utils/idGenerator.js";
 import { recordAudit } from "../services/auditService.js";
 import { sendStudentEnrollmentEmail } from "../services/emailService.js";
+import { generateOfferLetterPdfBuffer } from "../services/offerLetterService.js";
 import { createNotification } from "../services/notificationService.js";
 
 function safeQuery(modelName, fn) {
@@ -184,6 +185,20 @@ export const enrollStudent = asyncHandler(async (req, res) => {
     });
   }
 
+  // Offer letter PDF is generated in memory and attached to the SAME email as
+  // the enrollment confirmation + login credentials. If PDF generation fails
+  // we still send the email (without the attachment) so enrollment never breaks.
+  let offerLetterPdf = null;
+  try {
+    offerLetterPdf = await generateOfferLetterPdfBuffer({
+      student,
+      programme: programmeDoc,
+      mentorName: mentorDoc?.fullName || "",
+    });
+  } catch (err) {
+    console.error("[OfferLetter] PDF generation failed:", err.message);
+  }
+
   const emailResult = await sendStudentEnrollmentEmail(
     student,
     `${env.clientUrl}/login`,
@@ -191,6 +206,7 @@ export const enrollStudent = asyncHandler(async (req, res) => {
       temporaryPassword: initialPassword,
       programmeTitle: programmeDoc?.title || "",
       mentorName: mentorDoc?.fullName || "",
+      offerLetterPdf,
     },
   );
 
@@ -231,6 +247,7 @@ export const enrollStudent = asyncHandler(async (req, res) => {
   return sendSuccess(res, 201, "Student enrolled successfully", {
     student,
     emailDelivery: emailResult.sent ? "sent" : "logged_or_skipped",
+    offerLetterAttached: Boolean(offerLetterPdf),
   });
 });
 

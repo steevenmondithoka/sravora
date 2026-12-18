@@ -2,6 +2,7 @@ import { Resend } from "resend";
 import mongoose from "mongoose";
 import { env } from "../config/env.js";
 import { User } from "../models/User.js";
+import { getMsmeLogoPath } from "./offerLetterService.js";
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
@@ -341,6 +342,19 @@ function wrapTemplate(title, bodyHtml, options = {}) {
       (env.clientUrl ? `${env.clientUrl}/logo.png` : ""),
   );
 
+  // MSME logo (shown in the banner next to the SRAVORA logo). Needs either
+  // EMAIL_MSME_LOGO_URL or a file at backend/assets/msme_logo.png.
+  const msmeLogoUrl = escapeHtml(
+    (process.env.EMAIL_MSME_LOGO_URL || "").trim() ||
+      (backendPublic && getMsmeLogoPath()
+        ? `${env.backendUrl}/email-assets/msme-logo.png`
+        : ""),
+  );
+  const udyamNumber = escapeHtml((process.env.MSME_UDYAM_NUMBER || "").trim());
+  const bannerRightHtml = msmeLogoUrl
+    ? `<td valign="middle" align="right"><span style="display:inline-block;padding:6px 10px;background:#FFFFFF;border-radius:10px;"><img src="${msmeLogoUrl}" alt="MSME Registered" height="34" style="display:block;height:34px;width:auto;max-width:120px;border:0;" /></span></td>`
+    : `<td class="hide-sm" valign="middle" align="right" style="font-family:${FONT};font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:${C.aqua};">Ideas. Engineered. Delivered.</td>`;
+
   // Optional photo behind the banner text (e.g. a team/students picture).
   // Set EMAIL_BANNER_URL to a public https image (~1200x400). Falls back to gradient.
   const bannerUrl = escapeHtml((process.env.EMAIL_BANNER_URL || "").trim());
@@ -435,7 +449,7 @@ function wrapTemplate(title, bodyHtml, options = {}) {
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                       <tr>
                         <td valign="middle">${brandHtml}</td>
-                        <td class="hide-sm" valign="middle" align="right" style="font-family:${FONT};font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:${C.aqua};">Ideas. Engineered. Delivered.</td>
+                        ${bannerRightHtml}
                       </tr>
                     </table>
                     <div style="height:30px;line-height:30px;font-size:0;">&nbsp;</div>
@@ -460,6 +474,7 @@ function wrapTemplate(title, bodyHtml, options = {}) {
                   <td class="px" bgcolor="${C.navyDeep}" style="padding:30px 40px 32px;background:${C.navyDeep};font-family:${FONT};font-size:12px;line-height:1.75;color:#AAB6D3;text-align:center;">
                     <p style="margin:0 0 4px;font-size:15px;font-weight:800;letter-spacing:0.5px;color:${C.white};">SRAVORA <span style="color:${C.aqua};">Technologies</span></p>
                     <p style="margin:0 0 16px;font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#7C8BB8;">Ideas. Engineered. Delivered.</p>
+                    ${udyamNumber ? `<p style="margin:0 0 12px;font-size:11px;color:#9AA8CF;">MSME Registered &middot; Udyam Reg. No. ${udyamNumber}</p>` : ""}
                     ${footerLinks ? `<p style="margin:0 0 18px;font-size:13px;">${footerLinks}</p>` : ""}
                     <div style="height:1px;line-height:1px;font-size:0;background:#1B2757;margin:0 0 18px;">&nbsp;</div>
                     <p style="margin:0 0 10px;">SRAVORA Technologies will never ask for your password or one-time code by email, phone or chat.${supportEmail ? ` If something looks suspicious, tell us at <a href="mailto:${supportEmail}" style="color:${C.aqua};text-decoration:underline;">${supportEmail}</a>.` : ""}</p>
@@ -483,7 +498,14 @@ function wrapTemplate(title, bodyHtml, options = {}) {
 // CENTRAL EMAIL SENDER - BREVO (PRIMARY) / RESEND (FALLBACK)
 // ==========================================
 
-async function sendViaBrevo({ to, subject, html, text = "", replyTo }) {
+async function sendViaBrevo({
+  to,
+  subject,
+  html,
+  text = "",
+  replyTo,
+  attachments = [],
+}) {
   const apiKey = (process.env.BREVO_API_KEY || "").trim();
   const sender = getBrevoSender();
 
@@ -513,6 +535,17 @@ async function sendViaBrevo({ to, subject, html, text = "", replyTo }) {
     htmlContent: html,
     ...(text ? { textContent: text } : {}),
     ...(replyTo ? { replyTo: { email: String(replyTo).trim() } } : {}),
+    // Brevo expects { name, content: <base64 string> }
+    ...(attachments.length
+      ? {
+          attachment: attachments.map((a) => ({
+            name: a.filename,
+            content: Buffer.isBuffer(a.content)
+              ? a.content.toString("base64")
+              : a.content,
+          })),
+        }
+      : {}),
   };
 
   try {
@@ -548,9 +581,16 @@ async function sendViaBrevo({ to, subject, html, text = "", replyTo }) {
   }
 }
 
-export async function sendEmail({ to, subject, html, text = "", replyTo }) {
+export async function sendEmail({
+  to,
+  subject,
+  html,
+  text = "",
+  replyTo,
+  attachments = [], // [{ filename, content: Buffer }]
+}) {
   if ((process.env.BREVO_API_KEY || "").trim()) {
-    return sendViaBrevo({ to, subject, html, text, replyTo });
+    return sendViaBrevo({ to, subject, html, text, replyTo, attachments });
   }
 
   if (!resend) {
@@ -569,6 +609,14 @@ export async function sendEmail({ to, subject, html, text = "", replyTo }) {
       from: EMAIL_FROM,
       to,
       ...(replyTo ? { replyTo } : {}),
+      ...(attachments.length
+        ? {
+            attachments: attachments.map((a) => ({
+              filename: a.filename,
+              content: a.content,
+            })),
+          }
+        : {}),
       subject,
       html,
       text,
@@ -803,7 +851,12 @@ export async function sendApplicationStatusEmail(application) {
 export async function sendStudentEnrollmentEmail(
   student,
   loginUrl,
-  { temporaryPassword = "", programmeTitle = "", mentorName = "" } = {},
+  {
+    temporaryPassword = "",
+    programmeTitle = "",
+    mentorName = "",
+    offerLetterPdf = null, // Buffer; attached to this same email when present
+  } = {},
 ) {
   const safeName = escapeHtml(student.fullName);
   const photo = await resolveAvatarUrl(student);
@@ -852,6 +905,7 @@ export async function sendStudentEnrollmentEmail(
         ["Start date", startStr ? escapeHtml(startStr) : ""],
         ["End date", endStr ? escapeHtml(endStr) : ""],
       ])}
+      ${offerLetterPdf ? emailNotice(`<strong>Your offer letter is attached.</strong> Please find your official internship offer letter (PDF) attached to this email &mdash; keep it for your records.`, "info") : ""}
       ${credentialsBlock}
       ${emailParagraph("From your Student Portal you can track milestones, submit tasks, view mentor feedback, and download your official certificate on completion.")}
       ${emailButton(safeLoginUrl, "Open Student Portal", { tone: "cyan" })}
@@ -877,15 +931,28 @@ export async function sendStudentEnrollmentEmail(
     temporaryPassword
       ? "Please sign in and change your password immediately."
       : "",
+    offerLetterPdf
+      ? "Your internship offer letter (PDF) is attached to this email."
+      : "",
   ]
     .filter(Boolean)
     .join("\n");
 
   return sendEmail({
     to: student.email,
-    subject: `Enrollment Confirmed & Login Credentials (${student.studentId}) — SRAVORA Technologies`,
+    subject: offerLetterPdf
+      ? `Enrollment Confirmed, Offer Letter & Login Credentials (${student.studentId}) — SRAVORA Technologies`
+      : `Enrollment Confirmed & Login Credentials (${student.studentId}) — SRAVORA Technologies`,
     html,
     text: plainText,
+    attachments: offerLetterPdf
+      ? [
+          {
+            filename: `SRAVORA_Offer_Letter_${student.studentId}.pdf`,
+            content: offerLetterPdf,
+          },
+        ]
+      : [],
   });
 }
 
