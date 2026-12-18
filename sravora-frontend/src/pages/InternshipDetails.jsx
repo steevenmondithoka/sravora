@@ -709,11 +709,11 @@ export default function InternshipDetails() {
                 className="absolute -inset-1 rounded-[2rem] bg-gradient-to-br from-electric/30 via-transparent to-cyan/30 opacity-60 blur-xl"
               />
               <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-[#0A0F1C]/95 p-3 shadow-2xl shadow-black/80 sm:p-4">
-                {programme.posterUrl ? (
+                {programme.detailPosterUrl || programme.posterUrl ? (
                   <img
-                    src={programme.posterUrl}
-                    alt={`${programme.title} poster`}
-                    className="mx-auto max-h-[22rem] w-full rounded-2xl bg-[#05070C] object-contain sm:max-h-[26rem]"
+                    src={programme.detailPosterUrl || programme.posterUrl}
+                    alt={`${programme.title} detailed overview poster`}
+                    className="mx-auto max-h-[28rem] w-full rounded-2xl bg-[#05070C] object-contain sm:max-h-[34rem]"
                   />
                 ) : (
                   <div className="relative flex aspect-[16/11] w-full flex-col items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-electric/30 via-[#0A0F1C] to-cyan/20 p-4 text-center sm:p-6">

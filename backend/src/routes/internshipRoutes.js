@@ -23,6 +23,8 @@ import {
   deleteInternship,
   uploadInternshipPoster,
   removeInternshipPoster,
+  uploadInternshipDetailPoster,
+  removeInternshipDetailPoster,
   uploadInternshipBrochure,
   removeInternshipBrochure,
 } from "../controllers/internshipController.js";
@@ -75,6 +77,17 @@ router.delete(
   "/:id/poster",
   validateRequest({ params: objectIdParamSchema }),
   removeInternshipPoster,
+);
+router.post(
+  "/:id/detail-poster",
+  validateRequest({ params: objectIdParamSchema }),
+  posterUpload.single("poster"),
+  uploadInternshipDetailPoster,
+);
+router.delete(
+  "/:id/detail-poster",
+  validateRequest({ params: objectIdParamSchema }),
+  removeInternshipDetailPoster,
 );
 router.post(
   "/:id/brochure",

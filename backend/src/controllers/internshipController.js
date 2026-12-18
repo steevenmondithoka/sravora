@@ -16,7 +16,7 @@ import {
 import { generateInternshipBrochurePdfBuffer } from "../services/brochureService.js";
 
 const PUBLIC_INTERNSHIP_FIELDS =
-  "title domain description duration programmeFee trainingFormat eligibility learningObjectives posterUrl brochureUrl brochureOriginalName";
+  "title domain description duration programmeFee trainingFormat eligibility learningObjectives posterUrl detailPosterUrl brochureUrl brochureOriginalName";
 
 async function validateMentorIfProvided(mentorId) {
   if (!mentorId) return null;
@@ -144,7 +144,7 @@ export const createInternship = asyncHandler(async (req, res) => {
 
 export const deleteInternship = asyncHandler(async (req, res) => {
   const internship = await Internship.findByIdAndDelete(req.params.id).select(
-    "+posterPublicId +brochurePublicId",
+    "+posterPublicId +detailPosterPublicId +brochurePublicId",
   );
   if (!internship) {
     throw new ApiError(404, "Internship programme not found.");
@@ -152,6 +152,13 @@ export const deleteInternship = asyncHandler(async (req, res) => {
 
   if (internship.posterPublicId) {
     await deleteFromCloudinary(internship.posterPublicId, "image", "upload");
+  }
+  if (internship.detailPosterPublicId) {
+    await deleteFromCloudinary(
+      internship.detailPosterPublicId,
+      "image",
+      "upload",
+    );
   }
   if (internship.brochurePublicId) {
     await deleteFromCloudinary(
@@ -474,4 +481,75 @@ export const removeInternshipBrochure = asyncHandler(async (req, res) => {
 
   await internship.populate("assignedMentor", "fullName email role");
   return sendSuccess(res, 200, "Internship brochure removed", { internship });
+});
+
+export const uploadInternshipDetailPoster = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    throw new ApiError(
+      400,
+      "Please select a poster image (PNG, JPG, JPEG, or WEBP).",
+    );
+  }
+  const internship = await Internship.findById(req.params.id).select(
+    "+detailPosterPublicId",
+  );
+  if (!internship) {
+    throw new ApiError(404, "Internship programme not found.");
+  }
+  const ext = path.extname(req.file.originalname || "").toLowerCase();
+  const uploaded = await uploadBufferToCloudinary(req.file.buffer, {
+    folder: "sravora/internship-posters",
+    resourceType: "image",
+    accessType: "upload",
+    publicIdPrefix: `detail-${String(internship._id).slice(-6)}`,
+    extension: ext,
+  });
+  const previousPublicId = internship.detailPosterPublicId;
+  internship.detailPosterUrl = uploaded.url;
+  internship.detailPosterPublicId = uploaded.publicId;
+  internship.updatedBy = req.user._id;
+  await internship.save();
+  if (previousPublicId && previousPublicId !== uploaded.publicId) {
+    await deleteFromCloudinary(previousPublicId, "image", "upload");
+  }
+  await recordAudit({
+    actor: req.user,
+    action: "INTERNSHIP_DETAIL_POSTER_UPDATED",
+    targetType: "Internship",
+    targetId: internship._id,
+    details: { title: internship.title },
+    req,
+  });
+  await internship.populate("assignedMentor", "fullName email role");
+  return sendSuccess(res, 200, "Detail poster uploaded", { internship });
+});
+
+export const removeInternshipDetailPoster = asyncHandler(async (req, res) => {
+  const internship = await Internship.findById(req.params.id).select(
+    "+detailPosterPublicId",
+  );
+  if (!internship) {
+    throw new ApiError(404, "Internship programme not found.");
+  }
+  if (internship.detailPosterPublicId) {
+    await deleteFromCloudinary(
+      internship.detailPosterPublicId,
+      "image",
+      "upload",
+    );
+  }
+  internship.detailPosterUrl = "";
+  internship.detailPosterPublicId = "";
+  internship.updatedBy = req.user._id;
+  await internship.save();
+  await recordAudit({
+    actor: req.user,
+    action: "INTERNSHIP_DETAIL_POSTER_REMOVED",
+    targetType: "Internship",
+    targetId: internship._id,
+    details: { title: internship.title },
+    req,
+  });
+  await internship.populate("assignedMentor", "fullName email role");
+  return sendSuccess(res, 200, "Detail poster removed", { internship });
 });

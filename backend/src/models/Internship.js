@@ -77,6 +77,16 @@ const internshipSchema = new mongoose.Schema(
       default: "",
       select: false,
     },
+    detailPosterUrl: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    detailPosterPublicId: {
+      type: String,
+      default: "",
+      select: false,
+    },
     brochureUrl: {
       type: String,
       trim: true,

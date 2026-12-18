@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
@@ -67,8 +66,39 @@ const validateBrochureFile = (file) => {
   return "";
 };
 
+// Pill-style sub tabs (scrollable on mobile) used to split long admin pages.
+function SubTabs({ items, value, onChange }) {
+  return (
+    <div className="-mx-1 overflow-x-auto px-1 pb-1">
+      <div className="inline-flex min-w-full gap-1 rounded-2xl border border-white/10 bg-[#0A0F1C] p-1 sm:min-w-0">
+        {items.map(({ id, label, icon: Icon, count }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => onChange(id)}
+            className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition sm:flex-none ${
+              value === id
+                ? "bg-electric text-white shadow-glow"
+                : "text-white/60 hover:bg-white/5 hover:text-white"
+            }`}
+          >
+            {Icon && <Icon className="h-4 w-4" />}
+            <span>{label}</span>
+            {count != null && (
+              <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px]">
+                {count}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // Poster picker: shows the existing poster or a preview of the chosen file.
 function PosterPicker({
+  label = "Programme Poster (PNG, JPG or WEBP, max 5 MB)",
   file,
   existingUrl,
   onPick,
@@ -91,9 +121,7 @@ function PosterPicker({
 
   return (
     <div>
-      <label className="text-xs text-white/75">
-        Programme Poster (PNG, JPG or WEBP, max 5 MB)
-      </label>
+      <label className="text-xs text-white/75">{label}</label>
       <div className="mt-1 flex items-start gap-3">
         <div className="flex h-28 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-[#05070C]">
           {shown ? (
@@ -342,6 +370,13 @@ export default function AdminDashboard() {
   });
 
   const [newProgrammePoster, setNewProgrammePoster] = useState(null);
+  const [newProgrammeDetailPoster, setNewProgrammeDetailPoster] =
+    useState(null);
+  const [editProgrammeDetailPoster, setEditProgrammeDetailPoster] =
+    useState(null);
+  const [removeEditDetailPoster, setRemoveEditDetailPoster] = useState(false);
+  const [careersView, setCareersView] = useState("openings");
+  const [programmesView, setProgrammesView] = useState("list");
   const [newProgrammeBrochure, setNewProgrammeBrochure] = useState(null);
   const [editProgrammePoster, setEditProgrammePoster] = useState(null);
   const [removeEditPoster, setRemoveEditPoster] = useState(false);
@@ -906,6 +941,29 @@ export default function AdminDashboard() {
     });
   };
 
+  const uploadProgrammeDetailPoster = async (programmeId, file) => {
+    const fd = new FormData();
+    fd.append("poster", file);
+    await apiRequest(`/internships/${programmeId}/detail-poster`, {
+      method: "POST",
+      body: fd,
+      isFormData: true,
+    });
+  };
+
+  const handlePickNewDetailPoster = (file) => {
+    const problem = validatePosterFile(file);
+    if (problem) return alert(problem);
+    setNewProgrammeDetailPoster(file);
+  };
+
+  const handlePickEditDetailPoster = (file) => {
+    const problem = validatePosterFile(file);
+    if (problem) return alert(problem);
+    setEditProgrammeDetailPoster(file);
+    setRemoveEditDetailPoster(false);
+  };
+
   const uploadProgrammeBrochure = async (programmeId, file) => {
     const fd = new FormData();
     fd.append("brochure", file);
@@ -1001,6 +1059,23 @@ export default function AdminDashboard() {
           );
         }
       }
+      if (newProgrammeDetailPoster && createdId) {
+        try {
+          await uploadProgrammeDetailPoster(
+            createdId,
+            newProgrammeDetailPoster,
+          );
+        } catch (dErr) {
+          uploadFailed = true;
+          alert(
+            `Programme created, but the detail poster upload failed: ${
+              dErr.userMessage || "please try again from Edit."
+            }`,
+          );
+        }
+      }
+      setNewProgrammeDetailPoster(null);
+      setProgrammesView("list");
       setNewProgrammePoster(null);
       setNewProgrammeBrochure(null);
       setNewProgramme({
@@ -1042,6 +1117,8 @@ export default function AdminDashboard() {
 
   const openEditProgramme = (prog) => {
     setEditProgramme(prog);
+    setEditProgrammeDetailPoster(null);
+    setRemoveEditDetailPoster(false);
     setEditProgrammePoster(null);
     setRemoveEditPoster(false);
     setEditProgrammeBrochure(null);
@@ -1104,6 +1181,25 @@ export default function AdminDashboard() {
         );
       }
       try {
+        if (editProgrammeDetailPoster) {
+          await uploadProgrammeDetailPoster(
+            editProgramme._id,
+            editProgrammeDetailPoster,
+          );
+        } else if (removeEditDetailPoster && editProgramme.detailPosterUrl) {
+          await apiRequest(`/internships/${editProgramme._id}/detail-poster`, {
+            method: "DELETE",
+          });
+        }
+      } catch (dErr) {
+        assetFailed = true;
+        alert(
+          `Details saved, but the detail poster change failed: ${
+            dErr.userMessage || "please try again."
+          }`,
+        );
+      }
+      try {
         if (editProgrammeBrochure) {
           await uploadProgrammeBrochure(
             editProgramme._id,
@@ -1123,6 +1219,8 @@ export default function AdminDashboard() {
         );
       }
       setEditProgramme(null);
+      setEditProgrammeDetailPoster(null);
+      setRemoveEditDetailPoster(false);
       setEditProgrammePoster(null);
       setRemoveEditPoster(false);
       setEditProgrammeBrochure(null);
@@ -1669,243 +1767,267 @@ export default function AdminDashboard() {
           )}
 
           {activeTab === "careers" && (
-            <div className="space-y-8">
-              <div className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
-                <form
-                  onSubmit={handleCreateOpening}
-                  className="space-y-3.5 rounded-2xl border border-white/10 bg-[#0A0F1C] p-6"
-                >
-                  <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-                    <Plus className="h-4 w-4 text-cyan" />
-                    <span>Add Full-Time Job Opening</span>
-                  </h2>
-                  <input
-                    required
-                    placeholder="Job title (e.g., Frontend Developer)"
-                    value={newOpening.title}
-                    onChange={(e) =>
-                      setNewOpening((p) => ({ ...p, title: e.target.value }))
-                    }
-                    className={inputCls}
-                  />
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <select
-                      value={newOpening.type}
-                      onChange={(e) =>
-                        setNewOpening((p) => ({ ...p, type: e.target.value }))
-                      }
-                      className={inputCls}
-                    >
-                      <option value="Full-time">Full-time</option>
-                      <option value="Part-time">Part-time</option>
-                      <option value="Contract">Contract</option>
-                    </select>
+            <div className="space-y-6">
+              <SubTabs
+                value={careersView}
+                onChange={setCareersView}
+                items={[
+                  { id: "openings", label: "Job Openings", icon: Briefcase },
+                  { id: "add", label: "Add Opening", icon: Plus },
+                  {
+                    id: "applicants",
+                    label: "Applicants",
+                    icon: Users,
+                  },
+                ]}
+              />
+              <div className="space-y-8">
+                {careersView === "add" && (
+                  <form
+                    onSubmit={handleCreateOpening}
+                    className="mx-auto max-w-3xl space-y-3.5 rounded-2xl border border-white/10 bg-[#0A0F1C] p-4 sm:p-6"
+                  >
+                    <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+                      <Plus className="h-4 w-4 text-cyan" />
+                      <span>Add Full-Time Job Opening</span>
+                    </h2>
                     <input
                       required
-                      placeholder="Location"
-                      value={newOpening.location}
+                      placeholder="Job title (e.g., Frontend Developer)"
+                      value={newOpening.title}
+                      onChange={(e) =>
+                        setNewOpening((p) => ({ ...p, title: e.target.value }))
+                      }
+                      className={inputCls}
+                    />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <select
+                        value={newOpening.type}
+                        onChange={(e) =>
+                          setNewOpening((p) => ({ ...p, type: e.target.value }))
+                        }
+                        className={inputCls}
+                      >
+                        <option value="Full-time">Full-time</option>
+                        <option value="Part-time">Part-time</option>
+                        <option value="Contract">Contract</option>
+                      </select>
+                      <input
+                        required
+                        placeholder="Location"
+                        value={newOpening.location}
+                        onChange={(e) =>
+                          setNewOpening((p) => ({
+                            ...p,
+                            location: e.target.value,
+                          }))
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                    <textarea
+                      required
+                      rows={2}
+                      placeholder="Role summary"
+                      value={newOpening.summary}
                       onChange={(e) =>
                         setNewOpening((p) => ({
                           ...p,
-                          location: e.target.value,
+                          summary: e.target.value,
                         }))
                       }
                       className={inputCls}
                     />
-                  </div>
-                  <textarea
-                    required
-                    rows={2}
-                    placeholder="Role summary"
-                    value={newOpening.summary}
-                    onChange={(e) =>
-                      setNewOpening((p) => ({ ...p, summary: e.target.value }))
-                    }
-                    className={inputCls}
-                  />
-                  <textarea
-                    rows={3}
-                    placeholder="Responsibilities (one per line)"
-                    value={newOpening.responsibilitiesText}
-                    onChange={(e) =>
-                      setNewOpening((p) => ({
-                        ...p,
-                        responsibilitiesText: e.target.value,
-                      }))
-                    }
-                    className={inputCls}
-                  />
-                  <textarea
-                    rows={3}
-                    placeholder="Requirements (one per line)"
-                    value={newOpening.requirementsText}
-                    onChange={(e) =>
-                      setNewOpening((p) => ({
-                        ...p,
-                        requirementsText: e.target.value,
-                      }))
-                    }
-                    className={inputCls}
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-xl bg-electric px-5 py-2.5 text-sm font-semibold text-white"
-                  >
-                    Publish Opening
-                  </button>
-                </form>
-
-                <div className="space-y-3">
-                  <h2 className="text-lg font-bold text-white">
-                    Published Job Openings
-                  </h2>
-                  {careerOpenings.map((op) => (
-                    <div
-                      key={op._id}
-                      className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                    <textarea
+                      rows={3}
+                      placeholder="Responsibilities (one per line)"
+                      value={newOpening.responsibilitiesText}
+                      onChange={(e) =>
+                        setNewOpening((p) => ({
+                          ...p,
+                          responsibilitiesText: e.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                    <textarea
+                      rows={3}
+                      placeholder="Requirements (one per line)"
+                      value={newOpening.requirementsText}
+                      onChange={(e) =>
+                        setNewOpening((p) => ({
+                          ...p,
+                          requirementsText: e.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-electric px-5 py-2.5 text-sm font-semibold text-white"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-xs font-bold uppercase text-cyan">
-                            {op.type} · {op.location}
-                          </p>
-                          <h3 className="mt-1 font-bold text-white">
-                            {op.title}
-                          </h3>
-                          <p className="mt-1 text-xs text-white/60">
-                            {op.summary}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openEditOpening(op)}
-                            className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
-                            title="Edit job opening"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleOpening(op)}
-                            className={`rounded-lg px-3 py-1 text-xs font-semibold ${
-                              op.isActive
-                                ? "bg-cyan/15 text-cyan"
-                                : "bg-white/10 text-white/60"
-                            }`}
-                          >
-                            {op.isActive ? "Active" : "Paused"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteOpening(op._id)}
-                            className="rounded-lg bg-red-500/15 p-1.5 text-red-200 hover:bg-red-500/25"
-                            title="Delete opening"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  {careerOpenings.length === 0 && (
-                    <p className="text-sm text-white/55">
-                      No full-time openings added yet.
-                    </p>
-                  )}
-                </div>
-              </div>
+                      Publish Opening
+                    </button>
+                  </form>
+                )}
 
-              <div className="space-y-4 border-t border-white/10 pt-6">
-                <h2 className="text-lg font-bold text-white">
-                  Full-Time Career Applications
-                </h2>
-
-                <ListFilterBar
-                  config={careerListConfig}
-                  values={careerFilters}
-                  onChange={setCareerFilters}
-                  meta={listMeta.careers}
-                  loading={loading}
-                />
-
-                <div
-                  className={`space-y-3 transition-opacity ${loading ? "opacity-50" : ""}`}
-                >
-                  {careerApps.map((app) => (
-                    <div
-                      key={app._id}
-                      className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-4">
-                        <div>
-                          <p className="font-mono text-xs font-bold text-cyan">
-                            {app.applicationRefId} · {app.status}
-                          </p>
-                          <h3 className="mt-1 text-base font-bold text-white">
-                            {app.applicantName} ({app.role})
-                          </h3>
-                          <p className="mt-1 text-xs text-white/60">
-                            {app.email} {app.phone ? `· ${app.phone}` : ""}
-                          </p>
-                          <p className="mt-2 whitespace-pre-line text-sm text-white/75">
-                            {app.message}
-                          </p>
-                          {app.portfolioLink && (
-                            <a
-                              href={app.portfolioLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-cyan hover:underline"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                              <span>Resume / Portfolio Link</span>
-                            </a>
-                          )}
-                          {app.adminRemarks && (
-                            <p className="mt-2 text-xs text-cyan">
-                              Remarks: {app.adminRemarks}
+                {careersView === "openings" && (
+                  <div className="space-y-3">
+                    <h2 className="text-lg font-bold text-white">
+                      Published Job Openings
+                    </h2>
+                    {careerOpenings.map((op) => (
+                      <div
+                        key={op._id}
+                        className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-bold uppercase text-cyan">
+                              {op.type} · {op.location}
                             </p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditCareerApp(app);
-                              setCareerReviewForm({
-                                status: app.status,
-                                adminRemarks: app.adminRemarks || "",
-                              });
-                            }}
-                            className="rounded-lg bg-electric px-3 py-1.5 text-xs font-semibold text-white"
-                          >
-                            Review
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCareerApplication(app)}
-                            className="rounded-lg bg-red-500/15 p-1.5 text-red-200 hover:bg-red-500/25"
-                            title="Delete career application"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                            <h3 className="mt-1 font-bold text-white">
+                              {op.title}
+                            </h3>
+                            <p className="mt-1 text-xs text-white/60">
+                              {op.summary}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEditOpening(op)}
+                              className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
+                              title="Edit job opening"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleOpening(op)}
+                              className={`rounded-lg px-3 py-1 text-xs font-semibold ${
+                                op.isActive
+                                  ? "bg-cyan/15 text-cyan"
+                                  : "bg-white/10 text-white/60"
+                              }`}
+                            >
+                              {op.isActive ? "Active" : "Paused"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteOpening(op._id)}
+                              className="rounded-lg bg-red-500/15 p-1.5 text-red-200 hover:bg-red-500/25"
+                              title="Delete opening"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                  {careerApps.length === 0 && !loading && (
-                    <p className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-white/55">
-                      No career applications match these filters.
-                    </p>
-                  )}
-                </div>
+                    ))}
+                    {careerOpenings.length === 0 && (
+                      <p className="text-sm text-white/55">
+                        No full-time openings added yet.
+                      </p>
+                    )}
+                  </div>
+                )}
 
-                <ListPager
-                  meta={listMeta.careers}
-                  values={careerFilters}
-                  onChange={setCareerFilters}
-                />
+                {careersView === "applicants" && (
+                  <div className="space-y-4">
+                    <h2 className="text-lg font-bold text-white">
+                      Full-Time Career Applications
+                    </h2>
+
+                    <ListFilterBar
+                      config={careerListConfig}
+                      values={careerFilters}
+                      onChange={setCareerFilters}
+                      meta={listMeta.careers}
+                      loading={loading}
+                    />
+
+                    <div
+                      className={`space-y-3 transition-opacity ${loading ? "opacity-50" : ""}`}
+                    >
+                      {careerApps.map((app) => (
+                        <div
+                          key={app._id}
+                          className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-4">
+                            <div>
+                              <p className="font-mono text-xs font-bold text-cyan">
+                                {app.applicationRefId} · {app.status}
+                              </p>
+                              <h3 className="mt-1 text-base font-bold text-white">
+                                {app.applicantName} ({app.role})
+                              </h3>
+                              <p className="mt-1 text-xs text-white/60">
+                                {app.email} {app.phone ? `· ${app.phone}` : ""}
+                              </p>
+                              <p className="mt-2 whitespace-pre-line text-sm text-white/75">
+                                {app.message}
+                              </p>
+                              {app.portfolioLink && (
+                                <a
+                                  href={app.portfolioLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-cyan hover:underline"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                  <span>Resume / Portfolio Link</span>
+                                </a>
+                              )}
+                              {app.adminRemarks && (
+                                <p className="mt-2 text-xs text-cyan">
+                                  Remarks: {app.adminRemarks}
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditCareerApp(app);
+                                  setCareerReviewForm({
+                                    status: app.status,
+                                    adminRemarks: app.adminRemarks || "",
+                                  });
+                                }}
+                                className="rounded-lg bg-electric px-3 py-1.5 text-xs font-semibold text-white"
+                              >
+                                Review
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDeleteCareerApplication(app)
+                                }
+                                className="rounded-lg bg-red-500/15 p-1.5 text-red-200 hover:bg-red-500/25"
+                                title="Delete career application"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      {careerApps.length === 0 && !loading && (
+                        <p className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-white/55">
+                          No career applications match these filters.
+                        </p>
+                      )}
+                    </div>
+
+                    <ListPager
+                      meta={listMeta.careers}
+                      values={careerFilters}
+                      onChange={setCareerFilters}
+                    />
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -2002,287 +2124,336 @@ export default function AdminDashboard() {
           )}
 
           {activeTab === "internships" && (
-            <div className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
-              <form
-                onSubmit={handleCreateProgramme}
-                className="h-fit space-y-4 rounded-2xl border border-white/10 bg-[#0A0F1C] p-6"
-              >
-                <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-                  <Plus className="h-4 w-4 text-cyan" />
-                  <span>Add Internship Programme</span>
-                </h2>
-                <div>
-                  <label className="text-xs text-white/75">Title</label>
-                  <input
-                    required
-                    value={newProgramme.title}
-                    onChange={(e) =>
-                      setNewProgramme((p) => ({ ...p, title: e.target.value }))
-                    }
-                    className={inputCls}
-                  />
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-6">
+              <SubTabs
+                value={programmesView}
+                onChange={setProgrammesView}
+                items={[
+                  {
+                    id: "list",
+                    label: "All Programmes",
+                    icon: Layers,
+                    count: internships.length,
+                  },
+                  { id: "add", label: "Add Programme", icon: Plus },
+                ]}
+              />
+              {programmesView === "add" && (
+                <form
+                  onSubmit={handleCreateProgramme}
+                  className="mx-auto max-w-3xl space-y-4 rounded-2xl border border-white/10 bg-[#0A0F1C] p-4 sm:p-6"
+                >
+                  <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+                    <Plus className="h-4 w-4 text-cyan" />
+                    <span>Add Internship Programme</span>
+                  </h2>
                   <div>
-                    <label className="text-xs text-white/75">Domain</label>
+                    <label className="text-xs text-white/75">Title</label>
                     <input
                       required
-                      value={newProgramme.domain}
+                      value={newProgramme.title}
                       onChange={(e) =>
                         setNewProgramme((p) => ({
                           ...p,
-                          domain: e.target.value,
+                          title: e.target.value,
                         }))
                       }
                       className={inputCls}
                     />
                   </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="text-xs text-white/75">Domain</label>
+                      <input
+                        required
+                        value={newProgramme.domain}
+                        onChange={(e) =>
+                          setNewProgramme((p) => ({
+                            ...p,
+                            domain: e.target.value,
+                          }))
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-white/75">Duration</label>
+                      <input
+                        value={newProgramme.duration}
+                        onChange={(e) =>
+                          setNewProgramme((p) => ({
+                            ...p,
+                            duration: e.target.value,
+                          }))
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="text-xs text-white/75">Format</label>
+                      <select
+                        value={newProgramme.trainingFormat}
+                        onChange={(e) =>
+                          setNewProgramme((p) => ({
+                            ...p,
+                            trainingFormat: e.target.value,
+                          }))
+                        }
+                        className={inputCls}
+                      >
+                        <option value="Online">Online</option>
+                        <option value="Offline">Offline</option>
+                        <option value="Hybrid">Hybrid</option>
+                        <option value="To be announced">To be announced</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs text-white/75">
+                        Fee Amount (INR)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={newProgramme.feeAmount}
+                        onChange={(e) =>
+                          setNewProgramme((p) => ({
+                            ...p,
+                            feeAmount: e.target.value,
+                          }))
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
                   <div>
-                    <label className="text-xs text-white/75">Duration</label>
+                    <label className="text-xs text-white/75">
+                      Fee Note / Offer Message
+                    </label>
                     <input
-                      value={newProgramme.duration}
+                      value={newProgramme.feeNote}
                       onChange={(e) =>
                         setNewProgramme((p) => ({
                           ...p,
-                          duration: e.target.value,
+                          feeNote: e.target.value,
                         }))
                       }
                       className={inputCls}
                     />
                   </div>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="text-xs text-white/75">Format</label>
+                    <label className="text-xs text-white/75">
+                      Assign Programme Mentor (Auto-assigned to enrolled
+                      students)
+                    </label>
                     <select
-                      value={newProgramme.trainingFormat}
+                      value={newProgramme.assignedMentor}
                       onChange={(e) =>
                         setNewProgramme((p) => ({
                           ...p,
-                          trainingFormat: e.target.value,
+                          assignedMentor: e.target.value,
                         }))
                       }
                       className={inputCls}
                     >
-                      <option value="Online">Online</option>
-                      <option value="Offline">Offline</option>
-                      <option value="Hybrid">Hybrid</option>
-                      <option value="To be announced">To be announced</option>
+                      <option value="">No mentor assigned yet</option>
+                      {employees.map((emp) => (
+                        <option key={emp._id} value={emp.user?._id || ""}>
+                          {emp.fullName} ({emp.designation})
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div>
-                    <label className="text-xs text-white/75">
-                      Fee Amount (INR)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={newProgramme.feeAmount}
+                    <label className="text-xs text-white/75">Description</label>
+                    <textarea
+                      required
+                      rows={3}
+                      value={newProgramme.description}
                       onChange={(e) =>
                         setNewProgramme((p) => ({
                           ...p,
-                          feeAmount: e.target.value,
+                          description: e.target.value,
                         }))
                       }
                       className={inputCls}
                     />
                   </div>
-                </div>
-                <div>
-                  <label className="text-xs text-white/75">
-                    Fee Note / Offer Message
-                  </label>
-                  <input
-                    value={newProgramme.feeNote}
-                    onChange={(e) =>
-                      setNewProgramme((p) => ({
-                        ...p,
-                        feeNote: e.target.value,
-                      }))
-                    }
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-white/75">
-                    Assign Programme Mentor (Auto-assigned to enrolled students)
-                  </label>
-                  <select
-                    value={newProgramme.assignedMentor}
-                    onChange={(e) =>
-                      setNewProgramme((p) => ({
-                        ...p,
-                        assignedMentor: e.target.value,
-                      }))
-                    }
-                    className={inputCls}
-                  >
-                    <option value="">No mentor assigned yet</option>
-                    {employees.map((emp) => (
-                      <option key={emp._id} value={emp.user?._id || ""}>
-                        {emp.fullName} ({emp.designation})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs text-white/75">Description</label>
-                  <textarea
-                    required
-                    rows={3}
-                    value={newProgramme.description}
-                    onChange={(e) =>
-                      setNewProgramme((p) => ({
-                        ...p,
-                        description: e.target.value,
-                      }))
-                    }
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-white/75">
-                    Eligibility (optional)
-                  </label>
-                  <input
-                    placeholder="e.g., B.Tech / BCA / MCA students & freshers"
-                    value={newProgramme.eligibility}
-                    onChange={(e) =>
-                      setNewProgramme((p) => ({
-                        ...p,
-                        eligibility: e.target.value,
-                      }))
-                    }
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-white/75">
-                    Learning Objectives / Syllabus Highlights (one per line)
-                  </label>
-                  <textarea
-                    rows={3}
-                    placeholder="Build REST APIs with Node.js & Express&#10;Deploy production React apps&#10;Work with MongoDB schemas"
-                    value={newProgramme.learningObjectivesText}
-                    onChange={(e) =>
-                      setNewProgramme((p) => ({
-                        ...p,
-                        learningObjectivesText: e.target.value,
-                      }))
-                    }
-                    className={inputCls}
-                  />
-                </div>
-                <PosterPicker
-                  file={newProgrammePoster}
-                  existingUrl=""
-                  onPick={handlePickNewPoster}
-                  onClear={() => setNewProgrammePoster(null)}
-                />
-                <BrochurePicker
-                  file={newProgrammeBrochure}
-                  hasExisting={false}
-                  existingName=""
-                  onPick={handlePickNewBrochure}
-                  onClear={() => setNewProgrammeBrochure(null)}
-                />
-                <button
-                  type="submit"
-                  disabled={savingProgramme}
-                  className="rounded-xl bg-electric px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-                >
-                  {savingProgramme ? "Saving…" : "Create Programme"}
-                </button>
-              </form>
-
-              <div className="space-y-3">
-                {internships.map((prog) => (
-                  <div
-                    key={prog._id}
-                    className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      {prog.posterUrl && (
-                        <img
-                          src={prog.posterUrl}
-                          alt={`${prog.title} poster`}
-                          className="h-20 w-14 shrink-0 rounded-lg border border-white/10 object-cover"
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold uppercase text-cyan">
-                          {prog.domain} · {prog.trainingFormat} ·{" "}
-                          {prog.enrolledCount ?? 0} Enrolled
-                        </p>
-                        <h3 className="mt-1 font-bold text-white">
-                          {prog.title}
-                        </h3>
-                        <p className="mt-1 text-xs text-white/60">
-                          {prog.duration} ·{" "}
-                          {prog.programmeFee?.amount != null
-                            ? `${prog.programmeFee.currency} ${prog.programmeFee.amount}`
-                            : prog.programmeFee?.feeNote}
-                        </p>
-                        <p className="mt-1 text-[11px] text-white/45">
-                          Brochure:{" "}
-                          {prog.brochureUrl
-                            ? prog.brochureOriginalName || "Custom PDF uploaded"
-                            : "Auto-generated PDF"}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEditProgramme(prog)}
-                          className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
-                          title="Edit internship programme"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleProgramme(prog)}
-                          className={`rounded-lg px-3 py-1 text-xs font-semibold ${
-                            prog.isActive
-                              ? "bg-cyan/15 text-cyan"
-                              : "bg-white/10 text-white/60"
-                          }`}
-                        >
-                          {prog.isActive ? "Active" : "Inactive"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteInternship(prog)}
-                          className="rounded-lg bg-red-500/15 p-1.5 text-red-200 hover:bg-red-500/25"
-                          title="Delete internship programme"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 border-t border-white/10 pt-3">
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-white/50">
-                        Programme Mentor
-                      </label>
-                      <select
-                        value={prog.assignedMentor?._id || ""}
-                        onChange={(e) =>
-                          handleAssignProgrammeMentor(prog._id, e.target.value)
-                        }
-                        className="mt-1 w-full rounded-xl border border-white/15 bg-[#05070C] px-3 py-1.5 text-xs text-white"
-                      >
-                        <option value="">Unassigned</option>
-                        {employees.map((emp) => (
-                          <option key={emp._id} value={emp.user?._id || ""}>
-                            {emp.fullName} ({emp.designation})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                  <div>
+                    <label className="text-xs text-white/75">
+                      Eligibility (optional)
+                    </label>
+                    <input
+                      placeholder="e.g., B.Tech / BCA / MCA students & freshers"
+                      value={newProgramme.eligibility}
+                      onChange={(e) =>
+                        setNewProgramme((p) => ({
+                          ...p,
+                          eligibility: e.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                    />
                   </div>
-                ))}
-              </div>
+                  <div>
+                    <label className="text-xs text-white/75">
+                      Learning Objectives / Syllabus Highlights (one per line)
+                    </label>
+                    <textarea
+                      rows={3}
+                      placeholder="Build REST APIs with Node.js & Express&#10;Deploy production React apps&#10;Work with MongoDB schemas"
+                      value={newProgramme.learningObjectivesText}
+                      onChange={(e) =>
+                        setNewProgramme((p) => ({
+                          ...p,
+                          learningObjectivesText: e.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <PosterPicker
+                      label="Card Poster (outside / listing) – PNG, JPG, WEBP, max 5 MB"
+                      file={newProgrammePoster}
+                      existingUrl=""
+                      onPick={handlePickNewPoster}
+                      onClear={() => setNewProgrammePoster(null)}
+                    />
+                    <PosterPicker
+                      label="Detailed Overview Poster (details page) – max 5 MB"
+                      file={newProgrammeDetailPoster}
+                      existingUrl=""
+                      onPick={handlePickNewDetailPoster}
+                      onClear={() => setNewProgrammeDetailPoster(null)}
+                    />
+                  </div>
+                  <BrochurePicker
+                    file={newProgrammeBrochure}
+                    hasExisting={false}
+                    existingName=""
+                    onPick={handlePickNewBrochure}
+                    onClear={() => setNewProgrammeBrochure(null)}
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingProgramme}
+                    className="rounded-xl bg-electric px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                  >
+                    {savingProgramme ? "Saving…" : "Create Programme"}
+                  </button>
+                </form>
+              )}
+
+              {programmesView === "list" && (
+                <div className="grid gap-4 xl:grid-cols-2">
+                  {internships.map((prog) => (
+                    <div
+                      key={prog._id}
+                      className="rounded-2xl border border-white/10 bg-[#0A0F1C] p-5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex shrink-0 gap-1.5">
+                          {prog.posterUrl && (
+                            <img
+                              src={prog.posterUrl}
+                              alt={`${prog.title} card poster`}
+                              className="h-20 w-14 rounded-lg border border-white/10 object-cover"
+                            />
+                          )}
+                          {prog.detailPosterUrl && (
+                            <img
+                              src={prog.detailPosterUrl}
+                              alt={`${prog.title} detail poster`}
+                              className="h-20 w-14 rounded-lg border border-cyan/30 object-cover"
+                            />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold uppercase text-cyan">
+                            {prog.domain} · {prog.trainingFormat} ·{" "}
+                            {prog.enrolledCount ?? 0} Enrolled
+                          </p>
+                          <h3 className="mt-1 font-bold text-white">
+                            {prog.title}
+                          </h3>
+                          <p className="mt-1 text-xs text-white/60">
+                            {prog.duration} ·{" "}
+                            {prog.programmeFee?.amount != null
+                              ? `${prog.programmeFee.currency} ${prog.programmeFee.amount}`
+                              : prog.programmeFee?.feeNote}
+                          </p>
+                          <p className="mt-1 text-[11px] text-white/45">
+                            Brochure:{" "}
+                            {prog.brochureUrl
+                              ? prog.brochureOriginalName ||
+                                "Custom PDF uploaded"
+                              : "Auto-generated PDF"}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditProgramme(prog)}
+                            className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
+                            title="Edit internship programme"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleProgramme(prog)}
+                            className={`rounded-lg px-3 py-1 text-xs font-semibold ${
+                              prog.isActive
+                                ? "bg-cyan/15 text-cyan"
+                                : "bg-white/10 text-white/60"
+                            }`}
+                          >
+                            {prog.isActive ? "Active" : "Inactive"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteInternship(prog)}
+                            className="rounded-lg bg-red-500/15 p-1.5 text-red-200 hover:bg-red-500/25"
+                            title="Delete internship programme"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 border-t border-white/10 pt-3">
+                        <label className="text-[11px] font-semibold uppercase tracking-wider text-white/50">
+                          Programme Mentor
+                        </label>
+                        <select
+                          value={prog.assignedMentor?._id || ""}
+                          onChange={(e) =>
+                            handleAssignProgrammeMentor(
+                              prog._id,
+                              e.target.value,
+                            )
+                          }
+                          className="mt-1 w-full rounded-xl border border-white/15 bg-[#05070C] px-3 py-1.5 text-xs text-white"
+                        >
+                          <option value="">Unassigned</option>
+                          {employees.map((emp) => (
+                            <option key={emp._id} value={emp.user?._id || ""}>
+                              {emp.fullName} ({emp.designation})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  ))}
+                  {internships.length === 0 && (
+                    <p className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-white/55">
+                      No programmes yet. Use “Add Programme” to create one.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -3567,19 +3738,36 @@ export default function AdminDashboard() {
               />
             </div>
 
-            <PosterPicker
-              file={editProgrammePoster}
-              existingUrl={
-                removeEditPoster ? "" : editProgramme.posterUrl || ""
-              }
-              onPick={handlePickEditPoster}
-              onClear={() => setEditProgrammePoster(null)}
-              onRemoveExisting={() => setRemoveEditPoster(true)}
-            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <PosterPicker
+                label="Card Poster (outside / listing)"
+                file={editProgrammePoster}
+                existingUrl={
+                  removeEditPoster ? "" : editProgramme.posterUrl || ""
+                }
+                onPick={handlePickEditPoster}
+                onClear={() => setEditProgrammePoster(null)}
+                onRemoveExisting={() => setRemoveEditPoster(true)}
+              />
+              <PosterPicker
+                label="Detailed Overview Poster (details page)"
+                file={editProgrammeDetailPoster}
+                existingUrl={
+                  removeEditDetailPoster
+                    ? ""
+                    : editProgramme.detailPosterUrl || ""
+                }
+                onPick={handlePickEditDetailPoster}
+                onClear={() => setEditProgrammeDetailPoster(null)}
+                onRemoveExisting={() => setRemoveEditDetailPoster(true)}
+              />
+            </div>
 
             <BrochurePicker
               file={editProgrammeBrochure}
-              hasExisting={!removeEditBrochure && Boolean(editProgramme.brochureUrl)}
+              hasExisting={
+                !removeEditBrochure && Boolean(editProgramme.brochureUrl)
+              }
               existingName={editProgramme.brochureOriginalName}
               onPick={handlePickEditBrochure}
               onClear={() => setEditProgrammeBrochure(null)}
