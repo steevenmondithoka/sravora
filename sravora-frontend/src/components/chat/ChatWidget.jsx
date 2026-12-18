@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   X,
@@ -265,6 +265,7 @@ function loadStored() {
 }
 
 export default function ChatWidget({ mode = "public" }) {
+  const { pathname } = useLocation();
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState(loadStored);
@@ -434,9 +435,13 @@ export default function ChatWidget({ mode = "public" }) {
       ? "Thinking…"
       : "Online · Ready when you call";
 
+  // Internship details page has a sticky Apply bar on mobile — lift the launcher above it.
+  const onInternshipDetails = /^\/internships\/[^/]+\/?$/.test(pathname);
   const launcherPos = inPortal
     ? "bottom-24 right-4 lg:bottom-6 lg:right-6"
-    : "bottom-5 right-4 sm:bottom-6 sm:right-6";
+    : onInternshipDetails
+      ? "bottom-24 right-4 sm:bottom-24 lg:bottom-6 lg:right-6"
+      : "bottom-5 right-4 sm:bottom-6 sm:right-6";
 
   return (
     <>
