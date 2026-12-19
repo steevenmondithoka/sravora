@@ -106,19 +106,20 @@ export default function About() {
           </Reveal>
 
           <div className="mx-auto mt-12 grid max-w-4xl gap-8 sm:grid-cols-2">
-            {/* Steeven Mondithoka */}
+            {/* Steeven Mondithoka - Founder & CEO */}
             <Reveal>
               <article
                 className="group h-full rounded-3xl border border-white/10 bg-white/[0.03] p-8 text-center transition duration-300 hover:-translate-y-2 hover:border-cyan/50 hover:bg-white/[0.05]"
                 itemScope
                 itemType="https://schema.org/Person"
               >
-                <div
-                  className="mx-auto flex h-28 w-28 items-center justify-center rounded-full border-2 border-cyan/40 bg-gradient-to-br from-cyan/20 to-blue-600/20 text-3xl font-extrabold text-cyan"
-                  aria-hidden="true"
-                >
-                  SM
-                </div>
+                <img
+                  src="/images/Steeven_tech.png"
+                  alt="Steeven Mondithoka - Founder and CEO of SRAVORA Technologies"
+                  itemProp="image"
+                  className="mx-auto h-48 w-48 rounded-2xl border-2 border-cyan/40 object-cover object-top shadow-xl shadow-cyan/10"
+                  loading="lazy"
+                />
 
                 <h3
                   className="mt-6 text-xl font-extrabold text-white"
@@ -154,7 +155,7 @@ export default function About() {
               </article>
             </Reveal>
 
-            {/* Bhargav Meesala */}
+            {/* Bhargav Meesala - Co-Founder */}
             <Reveal delay={0.12}>
               <article
                 className="group h-full rounded-3xl border border-white/10 bg-white/[0.03] p-8 text-center transition duration-300 hover:-translate-y-2 hover:border-cyan/50 hover:bg-white/[0.05]"
@@ -162,7 +163,7 @@ export default function About() {
                 itemType="https://schema.org/Person"
               >
                 <div
-                  className="mx-auto flex h-28 w-28 items-center justify-center rounded-full border-2 border-cyan/40 bg-gradient-to-br from-cyan/20 to-blue-600/20 text-3xl font-extrabold text-cyan"
+                  className="mx-auto flex h-48 w-48 items-center justify-center rounded-2xl border-2 border-cyan/40 bg-gradient-to-br from-cyan/20 to-blue-600/20 text-4xl font-extrabold text-cyan"
                   aria-hidden="true"
                 >
                   BM
