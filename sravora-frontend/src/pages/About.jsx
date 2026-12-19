@@ -142,7 +142,7 @@ export default function About() {
                 </p>
 
                 <a
-                  href="https://linkedin.com/in/steevenmondithoka/"
+                  href="https://www.linkedin.com/in/steeven-mondithoka-689a0231a/"
                   target="_blank"
                   rel="noopener noreferrer"
                   itemProp="sameAs"
