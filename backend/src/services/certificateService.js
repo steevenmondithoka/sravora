@@ -9,6 +9,7 @@ import { Certificate } from "../models/Certificate.js";
 import { generateUniqueModelId } from "../utils/idGenerator.js";
 import { uploadBufferToCloudinary } from "./uploadService.js";
 import { sendCertificateIssuedEmail } from "./emailService.js";
+import { getMsmeLogoPath, getUdyamNumber } from "./offerLetterService.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -66,6 +67,39 @@ export async function generateCertificateQrDataUrl(verificationUrl) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Completion certificate - "reference style" (navy + gold corners, MSME block)
+// ---------------------------------------------------------------------------
+function formatCertDate(value, style = "short") {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  if (style === "dmy") {
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    return `${dd}-${mm}-${d.getFullYear()}`;
+  }
+  return d.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function resolveDurationText(duration, startDate, endDate) {
+  const given = String(duration || "").trim();
+  if (given) return given.toUpperCase();
+  if (startDate && endDate) {
+    const days =
+      (new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000;
+    const months = Math.round(days / 30.4375);
+    if (Number.isFinite(months) && months >= 1) {
+      return `${months} ${months === 1 ? "MONTH" : "MONTHS"}`;
+    }
+  }
+  return "";
+}
+
 export async function generateCertificatePdfBuffer({
   certificateId,
   studentName,
@@ -76,291 +110,276 @@ export async function generateCertificatePdfBuffer({
   endDate,
   issueDate,
   verificationUrl,
+  duration = "",
 }) {
   const qrBuffer = await QRCode.toBuffer(verificationUrl, {
     width: 180,
     margin: 1,
     errorCorrectionLevel: "M",
-    color: {
-      dark: "#0F172A",
-      light: "#FFFFFF",
-    },
+    color: { dark: "#0F172A", light: "#FFFFFF" },
   });
 
   const logoPath = getLogoPath();
+  const msmeLogoPath = getMsmeLogoPath();
   const signaturePath = getSignaturePath();
+  const udyam = getUdyamNumber();
   const signatoryName =
     (process.env.CERTIFICATE_SIGNATORY_NAME || "").trim() ||
     "Steeven Mondithoka";
   const signatoryTitle =
     (process.env.CERTIFICATE_SIGNATORY_TITLE || "").trim() ||
     "Founder & CEO, SRAVORA Technologies";
+  const signatoryShortTitle = signatoryTitle.split(",")[0].trim();
+
+  const durationText = resolveDurationText(duration, startDate, endDate);
+  const periodText =
+    startDate && endDate
+      ? `${formatCertDate(startDate)} – ${formatCertDate(endDate)}`
+      : "";
 
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({
-      size: "A4",
-      layout: "landscape",
-      margin: 40,
-    });
-
+    const doc = new PDFDocument({ size: "A4", layout: "landscape", margin: 0 });
     const chunks = [];
-    doc.on("data", (chunk) => chunks.push(chunk));
+    doc.on("data", (c) => chunks.push(c));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
 
     const w = doc.page.width;
     const h = doc.page.height;
 
-    const NAVY = "#0F172A";
-    const ROYAL_BLUE = "#2563EB";
-    const TEAL = "#0E7490";
-    const GOLD = "#C9A227";
-    const SLATE_DARK = "#334155";
-    const SLATE_MUTED = "#64748B";
+    const NAVY = "#0A1B4D";
+    const GOLD = "#D9B25C";
+    const GOLD_DEEP = "#B8893B";
+    const INK = "#0A1230";
+    const MUTED = "#5B6478";
 
-    // Crisp White Paper Base
+    const goldGrad = (x1, y1, x2, y2) =>
+      doc
+        .linearGradient(x1, y1, x2, y2)
+        .stop(0, "#E9C46A")
+        .stop(0.5, "#B8893B")
+        .stop(1, "#F2D98B");
+
+    // ---- Background + thin gold frame -----------------------------------
     doc.rect(0, 0, w, h).fill("#FFFFFF");
+    doc
+      .lineWidth(0.75)
+      .strokeColor(GOLD)
+      .rect(10.5, 10.5, w - 21, h - 21)
+      .stroke();
 
-    // Subtle soft corner geometric ribbons
+    // ---- Corner shapes (gold stripe under navy wedge) -------------------
+    // top-left
+    doc.polygon([0, 0], [262, 0], [0, 197]).fill(goldGrad(0, 0, 262, 197));
+    doc.polygon([0, 0], [225, 0], [0, 166]).fill(NAVY);
+    // top-right
+    doc
+      .polygon([w, 0], [w - 247, 0], [w, 127])
+      .fill(goldGrad(w - 247, 0, w, 127));
+    doc.polygon([w, 0], [w - 217, 0], [w, 104]).fill(NAVY);
+    // bottom-left
+    doc
+      .polygon([0, h - 82], [0, h], [390, h])
+      .fill(goldGrad(0, h - 82, 390, h));
+    doc.polygon([0, h - 62], [0, h], [360, h]).fill(NAVY);
+    // bottom-right
+    doc
+      .polygon([w, h - 90], [w, h], [w - 480, h])
+      .fill(goldGrad(w - 480, h, w, h - 90));
+    doc.polygon([w, h - 69], [w, h], [w - 450, h]).fill(NAVY);
+
+    // dotted pattern (top-right)
     doc.save();
-    doc.moveTo(0, 0).lineTo(190, 0).lineTo(0, 190).closePath().fill("#EFF6FF");
-    doc.moveTo(0, 0).lineTo(130, 0).lineTo(0, 130).closePath().fill("#E0F2FE");
-    doc
-      .moveTo(w, h)
-      .lineTo(w - 190, h)
-      .lineTo(w, h - 190)
-      .closePath()
-      .fill("#EFF6FF");
-    doc
-      .moveTo(w, h)
-      .lineTo(w - 130, h)
-      .lineTo(w, h - 130)
-      .closePath()
-      .fill("#E0F2FE");
+    doc.fillColor("#E9C46A").fillOpacity(0.75);
+    for (let gx = w - 135; gx <= w - 24; gx += 9) {
+      for (let gy = 8; gy <= 70; gy += 9) doc.circle(gx, gy, 0.9).fill();
+    }
     doc.restore();
 
-    // Inner certificate mat
-    doc.rect(34, 34, w - 68, h - 68).fill("#FFFFFF");
-
-    // Royal Navy Outer Frame & Gold Inner Frame
-    doc
-      .lineWidth(3.5)
-      .strokeColor(NAVY)
-      .rect(20, 20, w - 40, h - 40)
-      .stroke();
-
-    doc
-      .lineWidth(1.25)
-      .strokeColor(GOLD)
-      .rect(30, 30, w - 60, h - 60)
-      .stroke();
-
-    // Decorative Gold Corner Accents
-    const cLen = 18;
-    const corners = [
-      [30, 30, 1, 1],
-      [w - 30, 30, -1, 1],
-      [30, h - 30, 1, -1],
-      [w - 30, h - 30, -1, -1],
-    ];
-    doc.lineWidth(2.5).strokeColor(ROYAL_BLUE);
-    for (const [cx, cy, dx, dy] of corners) {
-      doc
-        .moveTo(cx, cy + dy * cLen)
-        .lineTo(cx, cy)
-        .lineTo(cx + dx * cLen, cy)
-        .stroke();
-    }
-
-    // Top Header Crest (dark navy pill so transparent/light logo reads sharply on white)
-    const crestW = 248;
+    // ---- Logo crest (navy pill so the light logo is readable) -----------
+    const crestW = 220;
     const crestH = 54;
     const crestX = w / 2 - crestW / 2;
-    const crestY = 44;
-
+    const crestY = 32;
     doc
-      .roundedRect(crestX, crestY, crestW, crestH, 12)
+      .roundedRect(crestX, crestY, crestW, crestH, 27)
+      .lineWidth(2.2)
       .fillAndStroke(NAVY, GOLD);
-
+    let drewLogo = false;
     if (logoPath) {
       try {
-        doc.image(logoPath, crestX + 16, crestY + 6, {
-          fit: [crestW - 32, crestH - 12],
+        doc.image(logoPath, crestX + 22, crestY + 8, {
+          fit: [crestW - 44, crestH - 16],
           align: "center",
           valign: "center",
         });
+        drewLogo = true;
       } catch (err) {
         console.warn("[Certificate] Could not render logo:", err.message);
-        doc
-          .fillColor("#FFFFFF")
-          .font("Helvetica-Bold")
-          .fontSize(13)
-          .text("SRAVORA TECHNOLOGIES", crestX, crestY + 20, {
-            width: crestW,
-            align: "center",
-            characterSpacing: 2,
-          });
       }
-    } else {
+    }
+    if (!drewLogo) {
       doc
         .fillColor("#FFFFFF")
         .font("Helvetica-Bold")
-        .fontSize(13)
+        .fontSize(14)
         .text("SRAVORA TECHNOLOGIES", crestX, crestY + 20, {
           width: crestW,
           align: "center",
-          characterSpacing: 2,
+          characterSpacing: 1.5,
+          lineBreak: false,
         });
     }
 
-    // Certificate Title
+    // ---- Title with gold ornaments ---------------------------------------
+    const title = "CERTIFICATE OF COMPLETION";
+    const titleY = 118;
+    doc.font("Helvetica-Bold").fontSize(34);
+    const tw = doc.widthOfString(title, { characterSpacing: 1 });
+    const tx = (w - tw) / 2;
     doc
       .fillColor(NAVY)
-      .font("Helvetica-Bold")
-      .fontSize(31)
-      .text("CERTIFICATE", 0, 112, {
-        align: "center",
-        characterSpacing: 3,
-      });
-
+      .text(title, tx, titleY, { characterSpacing: 1, lineBreak: false });
+    const midY = titleY + 17;
+    const diamond = (cx, cy) =>
+      doc
+        .polygon([cx, cy - 5], [cx + 5, cy], [cx, cy + 5], [cx - 5, cy])
+        .fill(GOLD);
+    diamond(tx - 16, midY);
+    diamond(tx + tw + 16, midY);
+    doc.lineWidth(1.5).strokeColor(GOLD);
     doc
-      .fillColor(ROYAL_BLUE)
-      .font("Helvetica-Bold")
-      .fontSize(11.5)
-      .text("OF INTERNSHIP COMPLETION", 0, 148, {
-        align: "center",
-        characterSpacing: 3.5,
-      });
-
-    // Gold Divider Line with Center Diamond
-    doc
-      .moveTo(w / 2 - 140, 171)
-      .lineTo(w / 2 - 10, 171)
-      .lineWidth(1.2)
-      .strokeColor(GOLD)
+      .moveTo(tx - 16 - 9 - 56, midY)
+      .lineTo(tx - 16 - 9, midY)
       .stroke();
     doc
-      .moveTo(w / 2 + 10, 171)
-      .lineTo(w / 2 + 140, 171)
-      .lineWidth(1.2)
-      .strokeColor(GOLD)
+      .moveTo(tx + tw + 16 + 9, midY)
+      .lineTo(tx + tw + 16 + 9 + 56, midY)
       .stroke();
     doc
-      .save()
-      .moveTo(w / 2, 166)
-      .lineTo(w / 2 + 5, 171)
-      .lineTo(w / 2, 176)
-      .lineTo(w / 2 - 5, 171)
-      .closePath()
-      .fill(GOLD)
-      .restore();
-
-    // Recipient Section
-    doc
-      .fillColor(SLATE_MUTED)
-      .font("Helvetica-Bold")
-      .fontSize(9.5)
-      .text("THIS IS PROUDLY PRESENTED TO", 0, 186, {
-        align: "center",
-        characterSpacing: 2,
-      });
-
-    doc
-      .fillColor(NAVY)
-      .font("Helvetica-Bold")
-      .fontSize(29)
-      .text(studentName, 70, 204, { align: "center", width: w - 140 });
-
-    doc
-      .moveTo(w / 2 - 170, 240)
-      .lineTo(w / 2 + 170, 240)
-      .lineWidth(0.9)
-      .strokeColor("#CBD5E1")
+      .lineWidth(1.1)
+      .moveTo(w / 2 - 150, titleY + 46)
+      .lineTo(w / 2 + 150, titleY + 46)
       .stroke();
 
-    // Student ID Pill
-    const pillW = 196;
-    const pillX = w / 2 - pillW / 2;
+    // ---- Recipient --------------------------------------------------------
     doc
-      .roundedRect(pillX, 247, pillW, 20, 10)
-      .fillAndStroke("#EFF6FF", "#BFDBFE");
-    doc
-      .fillColor(ROYAL_BLUE)
-      .font("Helvetica-Bold")
-      .fontSize(10)
-      .text(`Student ID: ${studentId}`, pillX, 252.5, {
-        width: pillW,
-        align: "center",
-      });
-
-    // Citation & Programme
-    doc
-      .fillColor(SLATE_DARK)
+      .fillColor(INK)
       .font("Helvetica")
-      .fontSize(12)
-      .text(
-        "for successfully completing the practical training & internship programme in",
-        70,
-        280,
-        { align: "center", width: w - 140 },
-      );
-
-    doc
-      .fillColor(NAVY)
-      .font("Helvetica-Bold")
-      .fontSize(18.5)
-      .text(programmeTitle, 70, 302, { align: "center", width: w - 140 });
-
-    doc
-      .fillColor(TEAL)
-      .font("Helvetica-Bold")
-      .fontSize(11.5)
-      .text(`Domain: ${internshipDomain}`, 70, 332, {
+      .fontSize(19)
+      .text("This certificate is presented to :", 0, 194, {
+        width: w,
         align: "center",
-        width: w - 140,
+        lineBreak: false,
       });
 
-    const formattedIssueDate = new Date(issueDate).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
+    let nameSize = 58;
+    doc.font("Times-Italic").fontSize(nameSize);
+    while (doc.widthOfString(studentName) > w - 190 && nameSize > 26) {
+      nameSize -= 2;
+      doc.fontSize(nameSize);
+    }
+    doc
+      .fillColor(GOLD_DEEP)
+      .text(studentName, 0, 226, {
+        width: w,
+        align: "center",
+        lineBreak: false,
+      });
+    doc
+      .lineWidth(1.1)
+      .strokeColor(GOLD)
+      .moveTo(w / 2 - 150, 304)
+      .lineTo(w / 2 + 150, 304)
+      .stroke();
+
+    // ---- Completion sentence (mixed bold, laid out line by line) ---------
+    const segments = [
+      { text: "has successfully completed the", bold: false },
+      ...(durationText ? [{ text: durationText, bold: true }] : []),
+      { text: "internship program in", bold: false },
+      { text: internshipDomain, bold: true },
+      { text: "at SRAVORA Technologies", bold: false },
+    ];
+    const maxLineW = w - 230;
+    const layoutRich = (size) => {
+      const wid = (t, bold) =>
+        doc
+          .font(bold ? "Helvetica-Bold" : "Helvetica")
+          .fontSize(size)
+          .widthOfString(t);
+      const space = doc.font("Helvetica").fontSize(size).widthOfString(" ");
+      const words = [];
+      segments.forEach((sg) =>
+        String(sg.text)
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((t) => words.push({ t, bold: sg.bold, w: wid(t, sg.bold) })),
+      );
+      const lines = [];
+      let cur = [];
+      let curW = 0;
+      for (const wd of words) {
+        const add = cur.length ? space + wd.w : wd.w;
+        if (cur.length && curW + add > maxLineW) {
+          lines.push({ words: cur, w: curW });
+          cur = [wd];
+          curW = wd.w;
+        } else {
+          cur.push(wd);
+          curW += add;
+        }
+      }
+      if (cur.length) lines.push({ words: cur, w: curW });
+      return { lines, space };
+    };
+    let richSize = 18.5;
+    let rich = layoutRich(richSize);
+    if (rich.lines.length > 2) {
+      richSize = 15.5;
+      rich = layoutRich(richSize);
+    }
+    const lineH = richSize + 8;
+    doc.fillColor(INK).fontSize(richSize);
+    rich.lines.forEach((ln, i) => {
+      let x = (w - ln.w) / 2;
+      ln.words.forEach((wd) => {
+        doc
+          .font(wd.bold ? "Helvetica-Bold" : "Helvetica")
+          .text(wd.t, x, 322 + i * lineH, { lineBreak: false });
+        x += wd.w + rich.space;
+      });
     });
 
-    let durationLine = `Issued on ${formattedIssueDate}`;
-    if (startDate && endDate) {
-      const s = new Date(startDate).toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      });
-      const e = new Date(endDate).toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      });
-      durationLine = `Programme Period: ${s} – ${e}   |   Issued on ${formattedIssueDate}`;
+    const metaLine = [
+      programmeTitle ? `Programme: ${programmeTitle}` : "",
+      periodText ? `Period: ${periodText}` : "",
+    ]
+      .filter(Boolean)
+      .join("     |     ");
+    if (metaLine) {
+      doc
+        .fillColor(MUTED)
+        .font("Helvetica")
+        .fontSize(10.5)
+        .text(metaLine, 0, 322 + rich.lines.length * lineH + 6, {
+          width: w,
+          align: "center",
+          lineBreak: false,
+        });
     }
 
-    doc
-      .fillColor(SLATE_MUTED)
-      .font("Helvetica")
-      .fontSize(10.5)
-      .text(durationLine, 70, 354, { align: "center", width: w - 140 });
+    // ---- Bottom row: signature | stamp | MSME | ID + QR -------------------
+    const rowY = 414;
 
-    // Subtle Footer Separator
-    doc
-      .moveTo(76, 392)
-      .lineTo(w - 76, 392)
-      .lineWidth(0.75)
-      .strokeColor("#E2E8F0")
-      .stroke();
-
-    // Footer Left: Authorized Signature
+    // Signature
+    const sigX = 46;
+    const sigW = 176;
     if (signaturePath) {
       try {
-        doc.image(signaturePath, 100, 422, {
-          fit: [150, 50],
-          align: "center",
+        doc.image(signaturePath, sigX, rowY, {
+          fit: [150, 46],
+          align: "left",
           valign: "bottom",
         });
       } catch (err) {
@@ -373,98 +392,155 @@ export async function generateCertificatePdfBuffer({
       doc
         .fillColor(NAVY)
         .font("Times-BoldItalic")
-        .fontSize(20)
-        .text(signatoryName, 76, 444, {
-          width: 200,
-          align: "center",
-        });
-
-      doc
-        .save()
-        .moveTo(116, 470)
-        .bezierCurveTo(155, 464, 195, 473, 236, 467)
-        .lineWidth(1.1)
-        .strokeColor(ROYAL_BLUE)
-        .stroke()
-        .restore();
+        .fontSize(19)
+        .text(signatoryName, sigX, rowY + 24, { lineBreak: false });
     }
-
     doc
-      .moveTo(76, 480)
-      .lineTo(276, 480)
-      .lineWidth(1)
-      .strokeColor("#94A3B8")
+      .lineWidth(1.5)
+      .strokeColor(GOLD)
+      .moveTo(sigX, rowY + 54)
+      .lineTo(sigX + sigW, rowY + 54)
       .stroke();
-
     doc
-      .fillColor(NAVY)
+      .fillColor(INK)
       .font("Helvetica-Bold")
-      .fontSize(11.5)
-      .text(signatoryName, 76, 488, { width: 200, align: "center" });
-
+      .fontSize(13)
+      .text(signatoryName, sigX, rowY + 61, {
+        width: sigW + 20,
+        lineBreak: false,
+      });
     doc
-      .fillColor(SLATE_MUTED)
       .font("Helvetica")
-      .fontSize(9.5)
-      .text(signatoryTitle, 76, 505, { width: 200, align: "center" });
+      .fontSize(11)
+      .text(signatoryShortTitle, sigX, rowY + 78, {
+        width: sigW + 20,
+        lineBreak: false,
+      });
 
-    // Footer Center: Gold Official Seal & Certificate ID
-    const sealX = w / 2;
-    const sealY = 436;
-    doc.circle(sealX, sealY, 24).lineWidth(2).fillAndStroke("#FEF9E7", GOLD);
-    doc.circle(sealX, sealY, 19).lineWidth(0.8).strokeColor(NAVY).stroke();
+    // Company stamp (vector, rotated)
+    const stX = 268;
+    const stY = rowY + 44;
+    doc.save();
+    doc.rotate(-10, { origin: [stX, stY] });
+    doc.lineWidth(2.2).strokeColor("#1E2A9A").circle(stX, stY, 41).stroke();
+    doc.lineWidth(0.6).circle(stX, stY, 37).stroke();
     doc
-      .fillColor(NAVY)
+      .fillColor("#1E2A9A")
       .font("Helvetica-Bold")
+      .fontSize(10)
+      .text("SRAVORA", stX - 36, stY - 16, {
+        width: 72,
+        align: "center",
+        characterSpacing: 1,
+        lineBreak: false,
+      });
+    doc
+      .fontSize(6.2)
+      .text("TECHNOLOGIES", stX - 36, stY - 4, {
+        width: 72,
+        align: "center",
+        lineBreak: false,
+      });
+    doc
+      .fontSize(5.2)
+      .text("HYDERABAD", stX - 36, stY + 6, {
+        width: 72,
+        align: "center",
+        lineBreak: false,
+      });
+    doc.restore();
+
+    // MSME block (logo + Udyam)
+    const msmeX = 330;
+    const msmeW = 188;
+    let drewMsme = false;
+    if (msmeLogoPath) {
+      try {
+        doc.image(msmeLogoPath, msmeX, rowY, {
+          fit: [msmeW, 50],
+          align: "center",
+          valign: "center",
+        });
+        drewMsme = true;
+      } catch (err) {
+        console.warn("[Certificate] Could not render MSME logo:", err.message);
+      }
+    }
+    if (!drewMsme) {
+      doc
+        .lineWidth(1.5)
+        .strokeColor("#0B7A3B")
+        .roundedRect(msmeX + msmeW / 2 - 52, rowY + 6, 104, 38, 3)
+        .stroke();
+      doc
+        .fillColor("#0B7A3B")
+        .font("Helvetica-Bold")
+        .fontSize(20)
+        .text("MSME", msmeX + msmeW / 2 - 52, rowY + 12, {
+          width: 104,
+          align: "center",
+          lineBreak: false,
+        });
+      doc
+        .fontSize(5.2)
+        .text(
+          "MICRO, SMALL & MEDIUM ENTERPRISES",
+          msmeX + msmeW / 2 - 52,
+          rowY + 34,
+          { width: 104, align: "center", lineBreak: false },
+        );
+    }
+    doc
+      .lineWidth(1.5)
+      .strokeColor(GOLD)
+      .moveTo(msmeX, rowY + 60)
+      .lineTo(msmeX + msmeW, rowY + 60)
+      .stroke();
+    doc
+      .fillColor(INK)
+      .font("Helvetica-Bold")
+      .fontSize(10.5)
+      .text(`MSME REG: ${udyam}`, msmeX - 10, rowY + 67, {
+        width: msmeW + 20,
+        align: "center",
+        lineBreak: false,
+      });
+
+    // QR + ID + date (right aligned)
+    const rightEdge = w - 52;
+    doc.image(qrBuffer, rightEdge - 52, rowY - 10, { width: 52, height: 52 });
+    doc
+      .fillColor(MUTED)
+      .font("Helvetica")
       .fontSize(6.5)
-      .text("OFFICIAL", sealX - 20, sealY - 7, { width: 40, align: "center" });
-    doc
-      .fillColor(ROYAL_BLUE)
-      .font("Helvetica-Bold")
-      .fontSize(7)
-      .text("VERIFIED", sealX - 20, sealY + 1, { width: 40, align: "center" });
-
-    doc
-      .fillColor(SLATE_MUTED)
-      .font("Helvetica-Bold")
-      .fontSize(8.5)
-      .text("CERTIFICATE ID", 282, 470, {
-        width: w - 564,
-        align: "center",
-        characterSpacing: 1.2,
+      .text("Scan to verify", rightEdge - 80, rowY + 44, {
+        width: 80,
+        align: "right",
+        lineBreak: false,
       });
-
     doc
-      .fillColor(ROYAL_BLUE)
+      .fillColor(INK)
       .font("Helvetica-Bold")
-      .fontSize(12)
-      .text(certificateId, 282, 484, {
-        width: w - 564,
-        align: "center",
+      .fontSize(12.5)
+      .text(`Certificate ID : ${certificateId}`, rightEdge - 300, rowY + 56, {
+        width: 300,
+        align: "right",
+        lineBreak: false,
       });
-
+    doc.text(
+      `Issue Date : ${formatCertDate(issueDate, "dmy")}`,
+      rightEdge - 300,
+      rowY + 74,
+      { width: 300, align: "right", lineBreak: false },
+    );
     doc
-      .fillColor(SLATE_MUTED)
+      .fillColor(MUTED)
       .font("Helvetica")
-      .fontSize(8)
-      .text(`Verify at: ${verificationUrl}`, 282, 504, {
-        width: w - 564,
-        align: "center",
-      });
-
-    // Footer Right: QR Code Card
-    doc
-      .roundedRect(w - 172, 418, 96, 96, 8)
-      .lineWidth(1)
-      .fillAndStroke("#FFFFFF", "#CBD5E1");
-    doc.image(qrBuffer, w - 166, 424, { width: 84, height: 84 });
-    doc
-      .fillColor(SLATE_MUTED)
-      .font("Helvetica-Bold")
-      .fontSize(8)
-      .text("Scan to verify", w - 172, 520, {
-        width: 96,
-        align: "center",
+      .fontSize(7)
+      .text(`Verify at: ${verificationUrl}`, rightEdge - 330, rowY + 94, {
+        width: 330,
+        align: "right",
+        lineBreak: false,
       });
 
     doc.end();
@@ -506,6 +582,7 @@ export async function createAndIssueCertificate({
       endDate: student.endDate,
       issueDate,
       verificationUrl,
+      duration: student.internshipProgramme?.duration || "",
     }));
 
   const uploaded = await uploadBufferToCloudinary(finalPdfBuffer, {
