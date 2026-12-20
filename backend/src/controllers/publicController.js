@@ -1,6 +1,9 @@
 import QRCode from "qrcode";
 import { Certificate } from "../models/Certificate.js";
-import { PlatformSetting } from "../models/PlatformSetting.js";
+import {
+  PlatformSetting,
+  DEFAULT_REFERRERS,
+} from "../models/PlatformSetting.js";
 import { SiteStat } from "../models/SiteStat.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -56,7 +59,7 @@ export const verifyCertificate = asyncHandler(async (req, res) => {
 export const getPublicSiteSettings = asyncHandler(async (_req, res) => {
   const settingsDoc = await PlatformSetting.findOne({ key: "default" })
     .select(
-      "companyName supportEmail supportPhone address paymentScannerUrl paymentUpiId paymentAccountName paymentBankDetails allowInternshipApplications allowContactEnquiries maintenanceMode",
+      "companyName supportEmail supportPhone address paymentScannerUrl paymentUpiId paymentAccountName paymentBankDetails allowInternshipApplications allowContactEnquiries maintenanceMode referrers",
     )
     .lean();
 
@@ -89,6 +92,10 @@ export const getPublicSiteSettings = asyncHandler(async (_req, res) => {
   return sendSuccess(res, 200, "Public site settings fetched", {
     settings: {
       ...settings,
+      // Older settings documents have no list yet -> fall back to defaults.
+      referrers: Array.isArray(settings.referrers)
+        ? settings.referrers
+        : [...DEFAULT_REFERRERS],
       generatedUpiQrDataUrl,
     },
   });

@@ -61,8 +61,6 @@ const initialForm = {
   referredBy: "",
 };
 
-const REFERRERS = ["V. Bhargav", "Hemanth", "M. Vamsi"];
-
 // 16px on mobile avoids Safari focus zoom, 14px on sm+
 const inputClass =
   "mt-1.5 w-full min-w-0 rounded-xl border border-white/15 bg-[#05070C] px-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-white/35 outline-none transition focus:border-electric focus:ring-2 focus:ring-electric/25 aria-[invalid=true]:border-red-500";
@@ -1550,30 +1548,32 @@ export default function InternshipDetails() {
                         />
                       </div>
 
-                      <div>
-                        <label
-                          htmlFor="intern-referred-by"
-                          className="text-sm font-semibold text-white"
-                        >
-                          Referred By{" "}
-                          <span className="font-normal text-white/45">
-                            (optional)
-                          </span>
-                        </label>
-                        <select
-                          id="intern-referred-by"
-                          value={formValues.referredBy}
-                          onChange={handleFieldChange("referredBy")}
-                          className={inputClass}
-                        >
-                          <option value="">Select referrer</option>
-                          {REFERRERS.map((name) => (
-                            <option key={name} value={name}>
-                              {name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                      {(siteSettings?.referrers || []).length > 0 && (
+                        <div>
+                          <label
+                            htmlFor="intern-referred-by"
+                            className="text-sm font-semibold text-white"
+                          >
+                            Referred By{" "}
+                            <span className="font-normal text-white/45">
+                              (optional)
+                            </span>
+                          </label>
+                          <select
+                            id="intern-referred-by"
+                            value={formValues.referredBy}
+                            onChange={handleFieldChange("referredBy")}
+                            className={inputClass}
+                          >
+                            <option value="">Select referrer</option>
+                            {siteSettings.referrers.map((name) => (
+                              <option key={name} value={name}>
+                                {name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
 
                       <div>
                         <label

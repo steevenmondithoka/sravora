@@ -1,8 +1,5 @@
 import mongoose from "mongoose";
 
-// People who can be credited as the referrer on the registration form.
-export const REFERRED_BY_OPTIONS = ["V. Bhargav", "Hemanth", "M. Vamsi"];
-
 const internshipApplicationSchema = new mongoose.Schema(
   {
     applicationRefId: {
@@ -104,11 +101,12 @@ const internshipApplicationSchema = new mongoose.Schema(
       default: "",
       maxlength: 120,
     },
+    // Name picked from the admin-managed referrer list (Platform Settings).
     referredBy: {
       type: String,
-      enum: ["", ...REFERRED_BY_OPTIONS],
       default: "",
       trim: true,
+      maxlength: 60,
     },
     applicationStatus: {
       type: String,

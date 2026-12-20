@@ -63,6 +63,7 @@ export default function SuperAdminDashboard() {
   const [employees, setEmployees] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [settings, setSettings] = useState(null);
+  const [newReferrer, setNewReferrer] = useState("");
 
   const [scannerFile, setScannerFile] = useState(null);
   const [scannerPreviewUrl, setScannerPreviewUrl] = useState("");
@@ -242,6 +243,50 @@ export default function SuperAdminDashboard() {
     } catch (err) {
       alert(err.userMessage || "Failed to clear audit logs.");
     }
+  };
+
+  // Referrer names save immediately (no need to press "Save Platform Settings").
+  const saveReferrers = async (next) => {
+    try {
+      const res = await apiRequest("/super-admin/settings", {
+        method: "PUT",
+        body: { referrers: next },
+      });
+      setSettings((prev) => ({
+        ...(prev || {}),
+        referrers: res?.data?.settings?.referrers ?? next,
+      }));
+      return true;
+    } catch (err) {
+      alert(err.userMessage || "Could not update the referrer list.");
+      return false;
+    }
+  };
+
+  const handleAddReferrer = async () => {
+    const name = newReferrer.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    const current = settings?.referrers || [];
+    if (current.some((n) => n.toLowerCase() === name.toLowerCase())) {
+      alert("This referrer is already in the list.");
+      return;
+    }
+    if (await saveReferrers([...current, name])) {
+      setNewReferrer("");
+      flash("Referrer added.");
+    }
+  };
+
+  const handleRemoveReferrer = async (name) => {
+    if (
+      !window.confirm(
+        `Remove "${name}" from the referrer list? Applications that already used this name keep it.`,
+      )
+    ) {
+      return;
+    }
+    const next = (settings?.referrers || []).filter((n) => n !== name);
+    if (await saveReferrers(next)) flash("Referrer removed.");
   };
 
   const handleSaveSettings = async (e) => {
@@ -1019,6 +1064,67 @@ export default function SuperAdminDashboard() {
                       <span>Remove</span>
                     </button>
                   )}
+                </div>
+              </div>
+
+              {/* Referrers (names in the registration form's "Referred By" dropdown) */}
+              <div className="space-y-4 rounded-2xl border border-white/10 bg-[#0A0F1C] p-6 lg:col-span-2">
+                <div>
+                  <h2 className="text-lg font-bold text-white">Referrers</h2>
+                  <p className="mt-1 text-xs text-white/60">
+                    These names appear in the &ldquo;Referred By&rdquo; dropdown
+                    on the internship registration form. Changes apply
+                    immediately.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {(settings.referrers || []).length === 0 ? (
+                    <p className="text-xs text-white/50">
+                      No referrers yet. The dropdown stays hidden on the form
+                      until you add one.
+                    </p>
+                  ) : (
+                    (settings.referrers || []).map((name) => (
+                      <span
+                        key={name}
+                        className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#05070C] px-3 py-1.5 text-sm text-white"
+                      >
+                        {name}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveReferrer(name)}
+                          aria-label={`Remove ${name}`}
+                          className="text-white/50 hover:text-red-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </span>
+                    ))
+                  )}
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    value={newReferrer}
+                    onChange={(e) => setNewReferrer(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddReferrer();
+                      }
+                    }}
+                    maxLength={60}
+                    placeholder="Enter referrer name, e.g. K. Ravi"
+                    className={inputCls}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddReferrer}
+                    className="mt-1 shrink-0 rounded-xl bg-electric px-4 py-2 text-sm font-semibold text-white"
+                  >
+                    Add
+                  </button>
                 </div>
               </div>
             </div>

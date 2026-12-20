@@ -1,5 +1,9 @@
 import mongoose from "mongoose";
 
+// Default names for the "Referred By" dropdown on the registration form.
+// Super admins can add/remove names later from Platform Settings.
+export const DEFAULT_REFERRERS = ["V. Bhargav", "Hemanth", "M. Vamsi"];
+
 const platformSettingSchema = new mongoose.Schema(
   {
     key: {
@@ -70,6 +74,10 @@ const platformSettingSchema = new mongoose.Schema(
     maintenanceMode: {
       type: Boolean,
       default: false,
+    },
+    referrers: {
+      type: [{ type: String, trim: true, maxlength: 60 }],
+      default: () => [...DEFAULT_REFERRERS],
     },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,

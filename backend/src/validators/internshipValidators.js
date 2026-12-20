@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { REFERRED_BY_OPTIONS } from "../models/InternshipApplication.js";
 
 const passwordRules = z
   .string()
@@ -54,10 +53,7 @@ export const createApplicationSchema = z.object({
   skills: z.string().trim().max(600).optional().default(""),
   motivation: z.string().trim().min(20).max(3000),
   paymentTransactionId: z.string().trim().max(120).optional().default(""),
-  referredBy: z
-    .enum(["", ...REFERRED_BY_OPTIONS])
-    .optional()
-    .default(""),
+  referredBy: z.string().trim().max(60).optional().default(""),
 });
 
 export const reviewApplicationSchema = z.object({

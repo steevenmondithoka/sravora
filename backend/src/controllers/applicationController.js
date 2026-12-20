@@ -1,7 +1,10 @@
 import path from "path";
 import { InternshipApplication } from "../models/InternshipApplication.js";
 import { Internship } from "../models/Internship.js";
-import { PlatformSetting } from "../models/PlatformSetting.js";
+import {
+  PlatformSetting,
+  DEFAULT_REFERRERS,
+} from "../models/PlatformSetting.js";
 import { ApiError } from "../utils/ApiError.js";
 import { sendSuccess } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -50,6 +53,16 @@ export const submitApplication = asyncHandler(async (req, res) => {
       403,
       "Internship applications are temporarily paused. Please check back later.",
     );
+  }
+
+  // "Referred By" must be one of the names managed in Platform Settings.
+  if (req.body.referredBy) {
+    const allowedReferrers = Array.isArray(settings?.referrers)
+      ? settings.referrers
+      : DEFAULT_REFERRERS;
+    if (!allowedReferrers.includes(req.body.referredBy)) {
+      throw new ApiError(400, "Please choose a valid referrer from the list.");
+    }
   }
 
   // Resume is no longer collected on the form; still accepted if one is sent.
