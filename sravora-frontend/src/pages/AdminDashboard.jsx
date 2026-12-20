@@ -624,6 +624,29 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleCareerResume = async (app, mode) => {
+    try {
+      const blob = await apiFetchBlob(
+        `/careers/${app._id}/resume/file?mode=${mode}`,
+      );
+      const url = URL.createObjectURL(blob);
+      if (mode === "view") {
+        window.open(url, "_blank", "noopener,noreferrer");
+      } else {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download =
+          app.resumeOriginalName || `${app.applicationRefId}-resume.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      alert(err.userMessage || "Failed to open resume.");
+    }
+  };
+
   const handleDownloadPaymentProof = async (app) => {
     try {
       const blob = await apiFetchBlob(
@@ -1973,9 +1996,38 @@ export default function AdminDashboard() {
                               <p className="mt-1 text-xs text-white/60">
                                 {app.email} {app.phone ? `· ${app.phone}` : ""}
                               </p>
+                              {app.skills && (
+                                <p className="mt-2 text-xs text-white/75">
+                                  <strong>Skills:</strong> {app.skills}
+                                </p>
+                              )}
                               <p className="mt-2 whitespace-pre-line text-sm text-white/75">
                                 {app.message}
                               </p>
+                              {app.resumePublicId && (
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleCareerResume(app, "view")
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg border border-cyan/40 bg-cyan/10 px-2.5 py-1 text-xs font-semibold text-cyan hover:bg-cyan/20"
+                                  >
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                    <span>View Resume</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleCareerResume(app, "download")
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg bg-electric px-2.5 py-1 text-xs font-semibold text-white"
+                                  >
+                                    <Download className="h-3.5 w-3.5" />
+                                    <span>Download Resume</span>
+                                  </button>
+                                </div>
+                              )}
                               {app.portfolioLink && (
                                 <a
                                   href={app.portfolioLink}

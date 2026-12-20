@@ -40,6 +40,26 @@ const careerApplicationSchema = new mongoose.Schema(
       default: "",
       maxlength: 500,
     },
+    // Technical skills and resume (resume stored privately in Cloudinary).
+    // Optional at the schema level so older applications still load.
+    skills: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 600,
+    },
+    resumeUrl: {
+      type: String,
+      default: "",
+    },
+    resumePublicId: {
+      type: String,
+      default: "",
+    },
+    resumeOriginalName: {
+      type: String,
+      default: "",
+    },
     message: {
       type: String,
       required: [true, "About you message is required"],

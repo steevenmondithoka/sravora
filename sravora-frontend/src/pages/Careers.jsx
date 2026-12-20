@@ -44,6 +44,22 @@ const schema = z.object({
       "Enter a valid phone number.",
     ),
   role: z.string().min(1, "Choose a role."),
+  skills: z
+    .string()
+    .trim()
+    .min(2, "Please list your technical skills.")
+    .max(600, "Please keep it under 600 characters."),
+  resume: z
+    .any()
+    .refine((f) => f && f.length > 0, "Please upload your resume.")
+    .refine(
+      (f) => !f?.[0] || /\.(pdf|docx?)$/i.test(f[0].name),
+      "Supported formats: PDF, DOC, or DOCX.",
+    )
+    .refine(
+      (f) => !f?.[0] || f[0].size <= 5 * 1024 * 1024,
+      "File size must be 5 MB or smaller.",
+    ),
   link: z
     .string()
     .trim()
@@ -56,11 +72,7 @@ const schema = z.object({
 });
 
 const hiringSteps = [
-  [
-    FileText,
-    "Apply online",
-    "Send your details and a resume or portfolio link.",
-  ],
+  [FileText, "Apply online", "Send your details, technical skills and resume."],
   [Sparkles, "Profile review", "Our team reviews your skills and experience."],
   [
     MessageSquare,
@@ -173,10 +185,26 @@ export default function Careers() {
         ],
       },
       {
+        name: "skills",
+        label: "Technical skills",
+        type: "text",
+        required: true,
+        hint: "e.g., React, Node.js, MongoDB, Git",
+      },
+      {
+        name: "resume",
+        label: "Resume",
+        type: "file",
+        required: true,
+        accept:
+          ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        hint: "PDF, DOC or DOCX · Max 5 MB",
+      },
+      {
         name: "link",
-        label: "Resume or portfolio link",
+        label: "Portfolio, GitHub or LinkedIn link",
         type: "url",
-        hint: "A link to your resume, GitHub or LinkedIn.",
+        hint: "A link to your work or profile.",
       },
       {
         name: "message",
@@ -962,6 +990,7 @@ export default function Careers() {
                   email: "",
                   phone: "",
                   role: selectedRole,
+                  skills: "",
                   link: "",
                   message: "",
                 }}

@@ -4,6 +4,7 @@ import { authenticate } from "../middleware/authenticate.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
 import { publicSubmissionLimiter } from "../middleware/rateLimiter.js";
 import { validateRequest } from "../middleware/validateRequest.js";
+import { resumeUpload } from "../middleware/uploadMiddleware.js";
 import { objectIdParamSchema } from "../validators/superAdminValidators.js";
 import {
   createCareerApplicationSchema,
@@ -21,6 +22,7 @@ import {
   listCareerApplications,
   updateCareerApplication,
   deleteCareerApplication,
+  streamCareerApplicationResume,
 } from "../controllers/careerController.js";
 
 const router = Router();
@@ -30,6 +32,7 @@ router.get("/openings/public", listPublicCareerOpenings);
 router.post(
   "/",
   publicSubmissionLimiter,
+  resumeUpload.single("resume"),
   validateRequest({ body: createCareerApplicationSchema }),
   submitCareerApplication,
 );
@@ -67,6 +70,11 @@ router.delete(
 );
 
 router.get("/", listCareerApplications);
+router.get(
+  "/:id/resume/file",
+  validateRequest({ params: objectIdParamSchema }),
+  streamCareerApplicationResume,
+);
 router.patch(
   "/:id",
   validateRequest({

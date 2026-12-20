@@ -22,6 +22,11 @@ export const createCareerApplicationSchema = z.object({
     )
     .optional()
     .default(""),
+  skills: z
+    .string()
+    .trim()
+    .min(2, "Please list your technical skills.")
+    .max(600),
   message: z
     .string()
     .trim()

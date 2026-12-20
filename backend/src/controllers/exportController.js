@@ -275,6 +275,8 @@ export const JOB_APPLICANT_EXPORT_COLUMNS = [
     width: 16,
     type: "date",
   },
+  { header: "Technical Skills", key: "skills", width: 40 },
+  { header: "Resume File Name", key: "resumeFileName", width: 28 },
   { header: "Portfolio Link", key: "portfolioLink", width: 38 },
   { header: "Application Status", key: "status", width: 18 },
   { header: "Admin Remarks", key: "adminRemarks", width: 40 },
@@ -316,7 +318,7 @@ export const exportJobApplicants = asyncHandler(async (req, res) => {
   try {
     for await (const chunk of chunkedFind(CareerApplication, filter, {
       select:
-        "applicationRefId applicantName email phone role portfolioLink status adminRemarks reviewedBy reviewedAt createdAt",
+        "applicationRefId applicantName email phone role skills resumeOriginalName portfolioLink status adminRemarks reviewedBy reviewedAt createdAt",
     })) {
       const reviewerIds = [
         ...new Set(chunk.map((a) => a.reviewedBy).filter(Boolean)),
@@ -338,6 +340,8 @@ export const exportJobApplicants = asyncHandler(async (req, res) => {
           phone: app.phone,
           role: app.role,
           applicationDate: app.createdAt,
+          skills: app.skills,
+          resumeFileName: app.resumeOriginalName,
           portfolioLink: app.portfolioLink,
           status: app.status,
           adminRemarks: app.adminRemarks,

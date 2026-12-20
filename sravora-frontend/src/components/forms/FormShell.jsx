@@ -112,6 +112,13 @@ export default function FormShell({
                   </option>
                 ))}
               </select>
+            ) : f.type === "file" ? (
+              <input
+                type="file"
+                accept={f.accept}
+                {...common}
+                className={`${input} cursor-pointer file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-electric file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-white`}
+              />
             ) : (
               <input type={f.type} autoComplete={f.auto} {...common} />
             )}

@@ -1,3 +1,4 @@
+import path from "path";
 import { CareerApplication } from "../models/CareerApplication.js";
 import { CareerOpening } from "../models/CareerOpening.js";
 import { env } from "../config/env.js";
@@ -19,6 +20,10 @@ import {
   sendCareerApplicationStatusEmail,
 } from "../services/emailService.js";
 import { recordAudit } from "../services/auditService.js";
+import {
+  uploadBufferToCloudinary,
+  getSignedDocumentUrl,
+} from "../services/uploadService.js";
 
 import { ADMIN_PERMISSIONS } from "../constants/roles.js";
 import { notifyAdminsByPermission } from "../services/notificationService.js";
@@ -147,6 +152,20 @@ export const submitCareerApplication = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Spam detection triggered.");
   }
 
+  // Resume is required (PDF, DOC or DOCX, max 5 MB - enforced by the upload middleware).
+  const resumeFile = req.file;
+  if (!resumeFile) {
+    throw new ApiError(400, "Resume file is required (PDF, DOC, or DOCX).");
+  }
+
+  const uploadedResume = await uploadBufferToCloudinary(resumeFile.buffer, {
+    folder: "sravora/career-resumes",
+    resourceType: "raw",
+    accessType: "authenticated",
+    publicIdPrefix: "career-resume",
+    extension: path.extname(resumeFile.originalname || "").toLowerCase(),
+  });
+
   const applicationRefId = await generateUniqueModelId(
     CareerApplication,
     "applicationRefId",
@@ -161,6 +180,10 @@ export const submitCareerApplication = asyncHandler(async (req, res) => {
     phone: req.body.phone || "",
     role: req.body.role,
     portfolioLink: req.body.link || "",
+    skills: req.body.skills,
+    resumeUrl: uploadedResume.url,
+    resumePublicId: uploadedResume.publicId,
+    resumeOriginalName: resumeFile.originalname || "",
     message: req.body.message,
     status: "Pending",
   });
@@ -182,6 +205,8 @@ export const submitCareerApplication = asyncHandler(async (req, res) => {
         ],
         ["Phone", escapeHtml(application.phone || "Not provided")],
         ["Role", escapeHtml(application.role)],
+        ["Technical skills", escapeHtml(application.skills)],
+        ["Resume", escapeHtml(application.resumeOriginalName || "Uploaded")],
         [
           "Link",
           safeLink
@@ -256,6 +281,62 @@ export const submitCareerApplication = asyncHandler(async (req, res) => {
       applicantEmailSent: applicantMail.sent,
     },
   });
+});
+
+const CAREER_RESUME_MIME = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+
+// Admin-only: streams the applicant's private resume (view inline or download).
+export const streamCareerApplicationResume = asyncHandler(async (req, res) => {
+  const application = await CareerApplication.findById(req.params.id);
+  if (!application) {
+    throw new ApiError(404, "Career application not found.");
+  }
+  if (!application.resumePublicId) {
+    throw new ApiError(404, "No resume was uploaded for this application.");
+  }
+
+  const mode = req.query.mode === "view" ? "view" : "download";
+  const ext =
+    path
+      .extname(application.resumeOriginalName || application.resumePublicId)
+      .replace(".", "")
+      .toLowerCase() || "pdf";
+
+  const signedUrl = getSignedDocumentUrl(application.resumePublicId, {
+    resourceType: "raw",
+    type: "authenticated",
+    expiresInSeconds: 120,
+    attachment: false,
+    extension: ext,
+  });
+  if (!signedUrl) {
+    throw new ApiError(503, "Resume storage link is unavailable.");
+  }
+
+  const upstream = await fetch(signedUrl);
+  if (!upstream.ok) {
+    throw new ApiError(502, "Failed to retrieve resume from document storage.");
+  }
+
+  const buffer = Buffer.from(await upstream.arrayBuffer());
+  const safeName = (
+    application.resumeOriginalName || `${application.applicationRefId}.${ext}`
+  ).replace(/["\r\n]/g, "");
+
+  res.setHeader(
+    "Content-Type",
+    CAREER_RESUME_MIME[ext] || "application/octet-stream",
+  );
+  res.setHeader(
+    "Content-Disposition",
+    `${mode === "view" ? "inline" : "attachment"}; filename="${safeName}"`,
+  );
+  res.setHeader("Cache-Control", "no-store, private");
+  return res.send(buffer);
 });
 
 export const listCareerApplications = asyncHandler(async (req, res) => {
