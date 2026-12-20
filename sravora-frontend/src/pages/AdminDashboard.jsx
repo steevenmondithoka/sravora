@@ -1672,9 +1672,16 @@ export default function AdminDashboard() {
                             UTR / Txn ID: {app.paymentTransactionId}
                           </p>
                         )}
-                        <p className="mt-2 text-xs text-white/75">
-                          <strong>Skills:</strong> {app.skills}
-                        </p>
+                        {app.referredBy && (
+                          <p className="mt-1 text-xs text-cyan/90">
+                            Referred by: {app.referredBy}
+                          </p>
+                        )}
+                        {app.skills && (
+                          <p className="mt-2 text-xs text-white/75">
+                            <strong>Skills:</strong> {app.skills}
+                          </p>
+                        )}
                         <p className="mt-1 text-xs text-white/65">
                           {app.motivation}
                         </p>
@@ -2963,12 +2970,14 @@ export default function AdminDashboard() {
             <div className="mt-4 grid gap-5 overflow-y-auto pr-1 lg:grid-cols-2">
               <div className="space-y-4">
                 <div className="space-y-3 rounded-xl border border-white/10 bg-[#05070C] p-4 text-xs text-white/80">
-                  <div>
-                    <p className="font-bold uppercase tracking-wider text-white/45">
-                      Skills
-                    </p>
-                    <p className="mt-1">{viewApp.skills}</p>
-                  </div>
+                  {viewApp.skills && (
+                    <div>
+                      <p className="font-bold uppercase tracking-wider text-white/45">
+                        Skills
+                      </p>
+                      <p className="mt-1">{viewApp.skills}</p>
+                    </div>
+                  )}
                   <div>
                     <p className="font-bold uppercase tracking-wider text-white/45">
                       Motivation
@@ -2984,6 +2993,16 @@ export default function AdminDashboard() {
                       </p>
                       <p className="mt-1 font-mono font-bold text-white">
                         {viewApp.paymentTransactionId}
+                      </p>
+                    </div>
+                  )}
+                  {viewApp.referredBy && (
+                    <div>
+                      <p className="font-bold uppercase tracking-wider text-cyan">
+                        Referred By
+                      </p>
+                      <p className="mt-1 font-bold text-white">
+                        {viewApp.referredBy}
                       </p>
                     </div>
                   )}
@@ -3037,64 +3056,66 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
-              <div className="flex flex-col rounded-xl border border-white/10 bg-[#05070C] p-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-wider text-cyan">
-                    Applicant Resume
-                  </p>
-                  <div className="flex items-center gap-2">
-                    {resumePreviewUrl && (
-                      <a
-                        href={resumePreviewUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-cyan hover:underline"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        <span>Open Tab</span>
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadResume(viewApp)}
-                      className="inline-flex items-center gap-1 rounded bg-electric px-2.5 py-1 text-xs font-semibold text-white"
-                    >
-                      <Download className="h-3 w-3" />
-                      <span>Download</span>
-                    </button>
-                  </div>
-                </div>
-
-                {resumePreviewLoading ? (
-                  <div className="flex h-[420px] items-center justify-center gap-2 text-xs text-white/60">
-                    <Loader2 className="h-4 w-4 animate-spin text-cyan" />
-                    <span>Loading resume preview…</span>
-                  </div>
-                ) : resumePreviewIsPdf && resumePreviewUrl ? (
-                  <iframe
-                    title="Applicant Resume Preview"
-                    src={resumePreviewUrl}
-                    className="h-[440px] w-full rounded-lg border-0"
-                  />
-                ) : (
-                  <div className="flex h-[420px] flex-col items-center justify-center p-6 text-center text-xs text-white/65">
-                    <p>
-                      Inline preview is available for PDF files. File:{" "}
-                      <strong className="text-white">
-                        {viewApp.resumeOriginalName || "Resume"}
-                      </strong>
+              {viewApp.resumePublicId && (
+                <div className="flex flex-col rounded-xl border border-white/10 bg-[#05070C] p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <p className="text-xs font-bold uppercase tracking-wider text-cyan">
+                      Applicant Resume
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadResume(viewApp)}
-                      className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-electric px-4 py-2 font-semibold text-white"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>Download Resume</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {resumePreviewUrl && (
+                        <a
+                          href={resumePreviewUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-cyan hover:underline"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          <span>Open Tab</span>
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadResume(viewApp)}
+                        className="inline-flex items-center gap-1 rounded bg-electric px-2.5 py-1 text-xs font-semibold text-white"
+                      >
+                        <Download className="h-3 w-3" />
+                        <span>Download</span>
+                      </button>
+                    </div>
                   </div>
-                )}
-              </div>
+
+                  {resumePreviewLoading ? (
+                    <div className="flex h-[420px] items-center justify-center gap-2 text-xs text-white/60">
+                      <Loader2 className="h-4 w-4 animate-spin text-cyan" />
+                      <span>Loading resume preview…</span>
+                    </div>
+                  ) : resumePreviewIsPdf && resumePreviewUrl ? (
+                    <iframe
+                      title="Applicant Resume Preview"
+                      src={resumePreviewUrl}
+                      className="h-[440px] w-full rounded-lg border-0"
+                    />
+                  ) : (
+                    <div className="flex h-[420px] flex-col items-center justify-center p-6 text-center text-xs text-white/65">
+                      <p>
+                        Inline preview is available for PDF files. File:{" "}
+                        <strong className="text-white">
+                          {viewApp.resumeOriginalName || "Resume"}
+                        </strong>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadResume(viewApp)}
+                        className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-electric px-4 py-2 font-semibold text-white"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Download Resume</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

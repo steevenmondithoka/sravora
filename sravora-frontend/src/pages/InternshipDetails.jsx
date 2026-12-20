@@ -31,7 +31,6 @@ import {
   ShieldCheck,
   Sparkles,
   Tag,
-  Upload,
 } from "lucide-react";
 import useSeo from "../hooks/useSeo.js";
 import Reveal from "../components/ui/Reveal.jsx";
@@ -57,10 +56,12 @@ const initialForm = {
   academicYear: "",
   programmeId: "",
   domain: "",
-  skills: "",
   motivation: "",
   paymentTransactionId: "",
+  referredBy: "",
 };
+
+const REFERRERS = ["V. Bhargav", "Hemanth", "M. Vamsi"];
 
 // 16px on mobile avoids Safari focus zoom, 14px on sm+
 const inputClass =
@@ -75,7 +76,7 @@ const sectionNavLinks = [
 
 // [number, short label (mobile), long label (sm+)]
 const progressSteps = [
-  ["1", "Details", "Details & Resume"],
+  ["1", "Student", "Student Details"],
   ["2", "Payment", "Fee & Payment Proof"],
 ];
 
@@ -116,7 +117,7 @@ function SpotlightPanel({ children, className = "" }) {
   );
 }
 
-function validateStepOne(values, resumeFile) {
+function validateStepOne(values) {
   const errs = {};
   if (!values.fullName.trim() || values.fullName.trim().length < 2) {
     errs.fullName = "Please enter your full name.";
@@ -138,16 +139,6 @@ function validateStepOne(values, resumeFile) {
   }
   if (!values.domain) {
     errs.domain = "Please select your preferred internship programme.";
-  }
-  if (!values.skills.trim() || values.skills.trim().length < 2) {
-    errs.skills = "Please list your technical skills.";
-  }
-  if (!resumeFile) {
-    errs.resume = "Please select a resume file (PDF, DOC, or DOCX).";
-  } else if (!/\.(pdf|docx?)$/i.test(resumeFile.name)) {
-    errs.resume = "Supported formats: PDF, DOC, or DOCX.";
-  } else if (resumeFile.size > 5 * 1024 * 1024) {
-    errs.resume = "File size must be 5 MB or smaller.";
   }
   if (!values.motivation.trim() || values.motivation.trim().length < 20) {
     errs.motivation =
@@ -190,8 +181,6 @@ export default function InternshipDetails() {
   // Application Form State
   const [step, setStep] = useState(1);
   const [formValues, setFormValues] = useState(initialForm);
-  const [resumeFile, setResumeFile] = useState(null);
-  const [resumeDragging, setResumeDragging] = useState(false);
   const [paymentFile, setPaymentFile] = useState(null);
   const [paymentDragging, setPaymentDragging] = useState(false);
   const [paymentPreviewUrl, setPaymentPreviewUrl] = useState("");
@@ -328,14 +317,6 @@ export default function InternshipDetails() {
     }
   };
 
-  const acceptResumeFile = (file) => {
-    if (!file) return;
-    setResumeFile(file);
-    if (errors.resume) {
-      setErrors((prev) => ({ ...prev, resume: undefined }));
-    }
-  };
-
   const acceptPaymentFile = (file) => {
     if (!file) return;
     setPaymentFile(file);
@@ -349,7 +330,7 @@ export default function InternshipDetails() {
   const handleNextToPayment = (e) => {
     e.preventDefault();
     setSubmitError("");
-    const stepOneErrors = validateStepOne(formValues, resumeFile);
+    const stepOneErrors = validateStepOne(formValues);
     if (Object.keys(stepOneErrors).length > 0) {
       setErrors(stepOneErrors);
       return;
@@ -363,7 +344,7 @@ export default function InternshipDetails() {
     e.preventDefault();
     setSubmitError("");
 
-    const stepOneErrors = validateStepOne(formValues, resumeFile);
+    const stepOneErrors = validateStepOne(formValues);
     if (Object.keys(stepOneErrors).length > 0) {
       setErrors(stepOneErrors);
       setStep(1);
@@ -387,13 +368,14 @@ export default function InternshipDetails() {
     if (formValues.programmeId) {
       payload.append("internshipProgramme", formValues.programmeId);
     }
-    payload.append("skills", formValues.skills.trim());
     payload.append("motivation", formValues.motivation.trim());
     payload.append(
       "paymentTransactionId",
       formValues.paymentTransactionId.trim(),
     );
-    payload.append("resume", resumeFile);
+    if (formValues.referredBy) {
+      payload.append("referredBy", formValues.referredBy);
+    }
     payload.append("paymentScreenshot", paymentFile);
 
     setSubmitting(true);
@@ -415,7 +397,6 @@ export default function InternshipDetails() {
         programmeId: programme?._id || "",
         domain: programme?.domain || "",
       });
-      setResumeFile(null);
       setPaymentFile(null);
       if (paymentPreviewUrl) URL.revokeObjectURL(paymentPreviewUrl);
       setPaymentPreviewUrl("");
@@ -436,7 +417,6 @@ export default function InternshipDetails() {
       programmeId: programme?._id || "",
       domain: programme?.domain || "",
     });
-    setResumeFile(null);
     setPaymentFile(null);
     if (paymentPreviewUrl) URL.revokeObjectURL(paymentPreviewUrl);
     setPaymentPreviewUrl("");
@@ -1407,99 +1387,6 @@ export default function InternshipDetails() {
                       </div>
 
                       <div>
-                        <label
-                          htmlFor="intern-skills"
-                          className="text-sm font-semibold text-white"
-                        >
-                          Technical Skills{" "}
-                          <span className="text-red-400">*</span>
-                        </label>
-                        <input
-                          id="intern-skills"
-                          type="text"
-                          placeholder="e.g., React, JavaScript, Node.js, Figma, Git"
-                          value={formValues.skills}
-                          onChange={handleFieldChange("skills")}
-                          aria-invalid={!!errors.skills}
-                          className={inputClass}
-                        />
-                        {errors.skills && (
-                          <p className="mt-1 text-xs text-red-400">
-                            {errors.skills}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="intern-resume"
-                          className="text-sm font-semibold text-white"
-                        >
-                          Resume Upload <span className="text-red-400">*</span>
-                        </label>
-                        <label
-                          htmlFor="intern-resume"
-                          onDragOver={(e) => {
-                            e.preventDefault();
-                            setResumeDragging(true);
-                          }}
-                          onDragLeave={() => setResumeDragging(false)}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            setResumeDragging(false);
-                            acceptResumeFile(e.dataTransfer.files?.[0]);
-                          }}
-                          className={`mt-1.5 flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-dashed px-3 py-3.5 transition sm:px-4 sm:py-4 ${
-                            errors.resume
-                              ? "border-red-500 bg-red-500/5"
-                              : resumeDragging
-                                ? "border-cyan bg-cyan/10"
-                                : "border-white/20 bg-[#05070C] hover:border-cyan/60 hover:bg-white/[0.03]"
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-electric/15 text-cyan">
-                              {resumeFile ? (
-                                <FileText className="h-5 w-5" />
-                              ) : (
-                                <Upload className="h-5 w-5" />
-                              )}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-white">
-                                {resumeFile
-                                  ? resumeFile.name
-                                  : "Tap to upload your resume"}
-                              </p>
-                              <p className="text-xs text-white/45">
-                                {resumeFile
-                                  ? `${(resumeFile.size / 1024).toFixed(0)} KB · Ready`
-                                  : "PDF, DOC, or DOCX · Max 5 MB"}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="hidden shrink-0 rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-white min-[420px]:inline-block">
-                            {resumeFile ? "Replace" : "Browse"}
-                          </span>
-                        </label>
-                        <input
-                          id="intern-resume"
-                          type="file"
-                          accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                          onChange={(e) =>
-                            acceptResumeFile(e.target.files?.[0])
-                          }
-                          aria-invalid={!!errors.resume}
-                          className="sr-only"
-                        />
-                        {errors.resume && (
-                          <p className="mt-1 text-xs text-red-400">
-                            {errors.resume}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
                         <div className="flex items-start justify-between gap-2">
                           <label
                             htmlFor="intern-motivation"
@@ -1661,6 +1548,31 @@ export default function InternshipDetails() {
                           onChange={handleFieldChange("paymentTransactionId")}
                           className={inputClass}
                         />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="intern-referred-by"
+                          className="text-sm font-semibold text-white"
+                        >
+                          Referred By{" "}
+                          <span className="font-normal text-white/45">
+                            (optional)
+                          </span>
+                        </label>
+                        <select
+                          id="intern-referred-by"
+                          value={formValues.referredBy}
+                          onChange={handleFieldChange("referredBy")}
+                          className={inputClass}
+                        >
+                          <option value="">Select referrer</option>
+                          {REFERRERS.map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
                       </div>
 
                       <div>

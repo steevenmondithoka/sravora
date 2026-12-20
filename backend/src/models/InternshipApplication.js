@@ -1,5 +1,8 @@
 import mongoose from "mongoose";
 
+// People who can be credited as the referrer on the registration form.
+export const REFERRED_BY_OPTIONS = ["V. Bhargav", "Hemanth", "M. Vamsi"];
+
 const internshipApplicationSchema = new mongoose.Schema(
   {
     applicationRefId: {
@@ -57,19 +60,21 @@ const internshipApplicationSchema = new mongoose.Schema(
       ref: "Internship",
       default: null,
     },
+    // Skills and resume are no longer collected on the form. Kept optional so
+    // older applications that already have them keep working.
     skills: {
       type: String,
-      required: true,
       trim: true,
+      default: "",
       maxlength: 600,
     },
     resumeUrl: {
       type: String,
-      required: true,
+      default: "",
     },
     resumePublicId: {
       type: String,
-      required: true,
+      default: "",
     },
     resumeOriginalName: {
       type: String,
@@ -98,6 +103,12 @@ const internshipApplicationSchema = new mongoose.Schema(
       trim: true,
       default: "",
       maxlength: 120,
+    },
+    referredBy: {
+      type: String,
+      enum: ["", ...REFERRED_BY_OPTIONS],
+      default: "",
+      trim: true,
     },
     applicationStatus: {
       type: String,

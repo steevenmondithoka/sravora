@@ -52,10 +52,8 @@ export const submitApplication = asyncHandler(async (req, res) => {
     );
   }
 
-  const resumeFile = req.files?.resume?.[0] || req.file;
-  if (!resumeFile) {
-    throw new ApiError(400, "Resume file is required (PDF, DOC, or DOCX).");
-  }
+  // Resume is no longer collected on the form; still accepted if one is sent.
+  const resumeFile = req.files?.resume?.[0] || req.file || null;
 
   const paymentScreenshotFile = req.files?.paymentScreenshot?.[0];
   if (!paymentScreenshotFile) {
@@ -75,19 +73,23 @@ export const submitApplication = asyncHandler(async (req, res) => {
     }
   }
 
-  const resumeExt = path.extname(resumeFile.originalname || "").toLowerCase();
+  const resumeExt = resumeFile
+    ? path.extname(resumeFile.originalname || "").toLowerCase()
+    : "";
   const paymentExt = path
     .extname(paymentScreenshotFile.originalname || "")
     .toLowerCase();
 
   const [uploadedResume, uploadedPayment] = await Promise.all([
-    uploadBufferToCloudinary(resumeFile.buffer, {
-      folder: "sravora/resumes",
-      resourceType: "raw",
-      accessType: "authenticated",
-      publicIdPrefix: "resume",
-      extension: resumeExt,
-    }),
+    resumeFile
+      ? uploadBufferToCloudinary(resumeFile.buffer, {
+          folder: "sravora/resumes",
+          resourceType: "raw",
+          accessType: "authenticated",
+          publicIdPrefix: "resume",
+          extension: resumeExt,
+        })
+      : Promise.resolve(null),
     uploadBufferToCloudinary(paymentScreenshotFile.buffer, {
       folder: "sravora/payment-proofs",
       resourceType: "image",
@@ -114,15 +116,16 @@ export const submitApplication = asyncHandler(async (req, res) => {
     academicYear: req.body.academicYear,
     preferredDomain: req.body.preferredDomain,
     internshipProgramme: programmeId,
-    skills: req.body.skills,
-    resumeUrl: uploadedResume.url,
-    resumePublicId: uploadedResume.publicId,
-    resumeOriginalName: resumeFile.originalname || "",
+    skills: req.body.skills || "",
+    resumeUrl: uploadedResume?.url || "",
+    resumePublicId: uploadedResume?.publicId || "",
+    resumeOriginalName: resumeFile?.originalname || "",
     motivation: req.body.motivation,
     paymentScreenshotUrl: uploadedPayment.url,
     paymentScreenshotPublicId: uploadedPayment.publicId,
     paymentScreenshotOriginalName: paymentScreenshotFile.originalname || "",
     paymentTransactionId: req.body.paymentTransactionId || "",
+    referredBy: req.body.referredBy || "",
     applicationStatus: "Pending",
     paymentStatus: "pending",
   });

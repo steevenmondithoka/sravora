@@ -416,6 +416,7 @@ export const INTERNSHIP_APPLICATION_EXPORT_COLUMNS = [
   { header: "Application Status", key: "applicationStatus", width: 18 },
   { header: "Payment Status", key: "paymentStatus", width: 22 },
   { header: "Transaction / UTR ID", key: "paymentTransactionId", width: 26 },
+  { header: "Referred By", key: "referredBy", width: 18 },
   { header: "Resume File Name", key: "resumeFileName", width: 28 },
   { header: "Admin Remarks", key: "adminRemarks", width: 40 },
   { header: "Reviewed By", key: "reviewedBy", width: 22 },
@@ -481,7 +482,7 @@ export const exportInternshipApplications = asyncHandler(async (req, res) => {
     // Razorpay identifiers and the motivation essay.
     for await (const chunk of chunkedFind(InternshipApplication, filter, {
       select:
-        "applicationRefId applicantName email phone college degree academicYear preferredDomain internshipProgramme skills submissionDate applicationStatus paymentStatus paymentTransactionId resumeOriginalName adminRemarks reviewedBy reviewedAt enrolledStudent",
+        "applicationRefId applicantName email phone college degree academicYear preferredDomain internshipProgramme skills submissionDate applicationStatus paymentStatus paymentTransactionId referredBy resumeOriginalName adminRemarks reviewedBy reviewedAt enrolledStudent",
     })) {
       const ids = (field) => [
         ...new Set(
@@ -535,6 +536,7 @@ export const exportInternshipApplications = asyncHandler(async (req, res) => {
           paymentStatus:
             PAYMENT_STATUS_LABELS[app.paymentStatus] || app.paymentStatus,
           paymentTransactionId: app.paymentTransactionId,
+          referredBy: app.referredBy,
           resumeFileName: app.resumeOriginalName,
           adminRemarks: app.adminRemarks,
           reviewedBy: app.reviewedBy
