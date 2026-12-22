@@ -20,6 +20,7 @@ export const verifyLoginOtpSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{6}$/, "Enter the 6-digit OTP sent to your email."),
+  rememberDevice: z.boolean().optional().default(false),
 });
 
 export const resendLoginOtpSchema = z.object({

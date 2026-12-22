@@ -2,7 +2,8 @@ import { Resend } from "resend";
 import mongoose from "mongoose";
 import { env } from "../config/env.js";
 import { User } from "../models/User.js";
-import { getMsmeLogoPath } from "./offerLetterService.js";
+import { getMsmeLogoPath, getUdyamNumber } from "./offerLetterService.js";
+import { recordEmailAttempt } from "./emailUsageService.js";
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
@@ -350,7 +351,7 @@ function wrapTemplate(title, bodyHtml, options = {}) {
         ? `${env.backendUrl}/email-assets/msme-logo.png`
         : ""),
   );
-  const udyamNumber = escapeHtml((process.env.MSME_UDYAM_NUMBER || "").trim());
+  const udyamNumber = escapeHtml(getUdyamNumber());
   const bannerRightHtml = msmeLogoUrl
     ? `<td valign="middle" align="right"><span style="display:inline-block;padding:6px 10px;background:#FFFFFF;border-radius:10px;"><img src="${msmeLogoUrl}" alt="MSME Registered" height="34" style="display:block;height:34px;width:auto;max-width:120px;border:0;" /></span></td>`
     : `<td class="hide-sm" valign="middle" align="right" style="font-family:${FONT};font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:${C.aqua};">Ideas. Engineered. Delivered.</td>`;
@@ -581,7 +582,15 @@ async function sendViaBrevo({
   }
 }
 
-export async function sendEmail({
+// Public entry point for every email the site sends. It delivers the email and
+// then counts it towards today's daily limit (shown in the Super Admin console).
+export async function sendEmail(args) {
+  const result = await deliverEmail(args);
+  recordEmailAttempt(args.to, Boolean(result?.sent));
+  return result;
+}
+
+async function deliverEmail({
   to,
   subject,
   html,

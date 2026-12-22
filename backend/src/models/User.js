@@ -18,6 +18,16 @@ const refreshSessionSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const trustedDeviceSchema = new mongoose.Schema(
+  {
+    tokenHash: { type: String, required: true },
+    expiresAt: { type: Date, required: true },
+    userAgent: { type: String, default: "" },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { _id: false },
+);
+
 const userSchema = new mongoose.Schema(
   {
     fullName: {
@@ -118,6 +128,12 @@ const userSchema = new mongoose.Schema(
       default: [],
       select: false,
     },
+    // Devices the user chose to "remember" so they can skip the login OTP.
+    trustedDevices: {
+      type: [trustedDeviceSchema],
+      default: [],
+      select: false,
+    },
     tokenVersion: {
       type: Number,
       default: 0,
@@ -147,6 +163,7 @@ userSchema.set("toJSON", {
     delete ret.passwordHash;
     delete ret.avatarPublicId;
     delete ret.refreshTokenHashes;
+    delete ret.trustedDevices;
     delete ret.passwordResetTokenHash;
     delete ret.passwordResetExpires;
     delete ret.emailVerificationTokenHash;

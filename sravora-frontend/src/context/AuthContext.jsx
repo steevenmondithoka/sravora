@@ -82,10 +82,15 @@ export function AuthProvider({ children }) {
     };
   };
 
-  const verifyLoginOtp = async (email, challengeToken, otp) => {
+  const verifyLoginOtp = async (
+    email,
+    challengeToken,
+    otp,
+    rememberDevice = false,
+  ) => {
     const res = await apiRequest("/auth/verify-login-otp", {
       method: "POST",
-      body: { email, challengeToken, otp },
+      body: { email, challengeToken, otp, rememberDevice },
       skipRefresh: true,
     });
     setAccessToken(res.data.accessToken);

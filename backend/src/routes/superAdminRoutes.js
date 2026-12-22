@@ -27,12 +27,14 @@ import {
   updatePlatformSettings,
   uploadPaymentScanner,
 } from "../controllers/superAdminController.js";
+import { getEmailUsageStats } from "../controllers/emailUsageController.js";
 
 const router = Router();
 
 router.use(authenticate, authorizeRole(ROLES.SUPER_ADMIN));
 
 router.get("/analytics", getPlatformAnalytics);
+router.get("/email-usage", getEmailUsageStats);
 router.get("/audit-logs", listAuditLogs);
 router.delete("/audit-logs", clearAuditLogs);
 router.delete(

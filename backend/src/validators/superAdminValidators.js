@@ -53,6 +53,7 @@ export const updatePlatformSettingsSchema = z.object({
   allowInternshipApplications: z.boolean().optional(),
   allowContactEnquiries: z.boolean().optional(),
   maintenanceMode: z.boolean().optional(),
+  loginOtpEnabled: z.boolean().optional(),
   // Names for the "Referred By" dropdown. Duplicates (any case) are dropped.
   referrers: z
     .array(z.string().trim().min(1).max(60))

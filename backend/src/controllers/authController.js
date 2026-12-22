@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import path from "path";
 import { User } from "../models/User.js";
+import { PlatformSetting } from "../models/PlatformSetting.js";
 import { StudentProfile } from "../models/StudentProfile.js";
 import { EmployeeProfile } from "../models/EmployeeProfile.js";
 import { ROLES, ACCOUNT_STATUS, ROLE_DASHBOARDS } from "../constants/roles.js";
@@ -17,6 +18,10 @@ import {
   generateRandomToken,
   setRefreshCookie,
   clearRefreshCookie,
+  TRUSTED_DEVICE_COOKIE_NAME,
+  TRUSTED_DEVICE_DAYS,
+  setTrustedDeviceCookie,
+  clearTrustedDeviceCookie,
 } from "../utils/tokens.js";
 import { recordAudit } from "../services/auditService.js";
 import {
@@ -95,11 +100,65 @@ async function issueLoginSession(user, req, res) {
   });
 }
 
+// ---- Login OTP rules + "Remember this device" ----------------------------
+const TRUSTED_DEVICE_ROLES = [ROLES.STUDENT, ROLES.EMPLOYEE];
+const MAX_TRUSTED_DEVICES = 5;
+
+// Is an emailed OTP required for this user right now?
+// 1) LOGIN_OTP_ENABLED=false on the server is a hard emergency override (everyone).
+// 2) The Super Admin switch (Platform Settings) turns OTP off for students and
+//    mentors only. Admins and super admins always keep OTP.
+async function isLoginOtpRequired(user) {
+  if (!env.auth.loginOtpEnabled) return false;
+  const settings = await PlatformSetting.findOne({ key: "default" })
+    .select("loginOtpEnabled")
+    .lean();
+  if (
+    settings?.loginOtpEnabled === false &&
+    TRUSTED_DEVICE_ROLES.includes(user.role)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+// True when this browser holds a valid, unexpired "remembered device" cookie.
+function hasTrustedDevice(user, req) {
+  if (!TRUSTED_DEVICE_ROLES.includes(user.role)) return false;
+  const token = req.cookies?.[TRUSTED_DEVICE_COOKIE_NAME];
+  if (!token) return false;
+  const tokenHash = hashOpaqueToken(token);
+  const now = new Date();
+  return (user.trustedDevices || []).some(
+    (d) => d.expiresAt > now && safeHashCompare(d.tokenHash, tokenHash),
+  );
+}
+
+// Saves a new remembered device (hash only) and sets the browser cookie.
+function storeTrustedDevice(user, req, res) {
+  if (!TRUSTED_DEVICE_ROLES.includes(user.role)) return;
+  const token = generateRandomToken(32);
+  const now = new Date();
+  const kept = (user.trustedDevices || [])
+    .filter((d) => d.expiresAt > now)
+    .slice(-(MAX_TRUSTED_DEVICES - 1));
+  kept.push({
+    tokenHash: hashOpaqueToken(token),
+    expiresAt: new Date(
+      now.getTime() + TRUSTED_DEVICE_DAYS * 24 * 60 * 60 * 1000,
+    ),
+    userAgent: req.get("user-agent") || "",
+    createdAt: now,
+  });
+  user.trustedDevices = kept;
+  setTrustedDeviceCookie(res, token);
+}
+
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
   const user = await User.findOne({ email }).select(
-    "+passwordHash +refreshTokenHashes +loginOtpHash +loginOtpChallengeHash +loginOtpExpires +loginOtpAttempts +loginOtpLastSentAt",
+    "+passwordHash +refreshTokenHashes +loginOtpHash +loginOtpChallengeHash +loginOtpExpires +loginOtpAttempts +loginOtpLastSentAt +trustedDevices",
   );
 
   if (!user || !(await user.comparePassword(password))) {
@@ -120,7 +179,19 @@ export const login = asyncHandler(async (req, res) => {
     );
   }
 
-  if (!env.auth.loginOtpEnabled) {
+  if (!(await isLoginOtpRequired(user))) {
+    return issueLoginSession(user, req, res);
+  }
+
+  // "Remember this device": skip the OTP on a device verified within 30 days.
+  if (hasTrustedDevice(user, req)) {
+    await recordAudit({
+      actor: user,
+      action: "LOGIN_OTP_SKIPPED_TRUSTED_DEVICE",
+      targetType: "User",
+      targetId: user._id,
+      req,
+    });
     return issueLoginSession(user, req, res);
   }
 
@@ -172,10 +243,10 @@ export const login = asyncHandler(async (req, res) => {
 });
 
 export const verifyLoginOtp = asyncHandler(async (req, res) => {
-  const { email, challengeToken, otp } = req.body;
+  const { email, challengeToken, otp, rememberDevice } = req.body;
 
   const user = await User.findOne({ email }).select(
-    "+refreshTokenHashes +loginOtpHash +loginOtpChallengeHash +loginOtpExpires +loginOtpAttempts +loginOtpLastSentAt",
+    "+refreshTokenHashes +loginOtpHash +loginOtpChallengeHash +loginOtpExpires +loginOtpAttempts +loginOtpLastSentAt +trustedDevices",
   );
 
   if (!user) {
@@ -235,6 +306,10 @@ export const verifyLoginOtp = asyncHandler(async (req, res) => {
   user.loginOtpExpires = undefined;
   user.loginOtpAttempts = 0;
   user.loginOtpLastSentAt = undefined;
+
+  if (rememberDevice) {
+    storeTrustedDevice(user, req, res);
+  }
 
   return issueLoginSession(user, req, res);
 });
@@ -341,6 +416,7 @@ export const refreshAccessToken = asyncHandler(async (req, res) => {
   if (!matched) {
     user.refreshTokenHashes = [];
     user.tokenVersion += 1;
+    user.trustedDevices = [];
     await user.save();
     clearRefreshCookie(res);
     throw new ApiError(
@@ -360,6 +436,7 @@ export const refreshAccessToken = asyncHandler(async (req, res) => {
     }
     user.refreshTokenHashes = [];
     user.tokenVersion += 1;
+    user.trustedDevices = [];
     await user.save();
     clearRefreshCookie(res);
     throw new ApiError(
@@ -441,9 +518,11 @@ export const logoutAll = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id).select("+refreshTokenHashes");
   user.refreshTokenHashes = [];
   user.tokenVersion += 1;
+  user.trustedDevices = [];
   await user.save();
 
   clearRefreshCookie(res);
+  clearTrustedDeviceCookie(res);
 
   await recordAudit({
     actor: user,
@@ -652,6 +731,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   user.passwordResetExpires = undefined;
   user.refreshTokenHashes = [];
   user.tokenVersion += 1;
+  user.trustedDevices = [];
   await user.save();
 
   clearRefreshCookie(res);
@@ -684,6 +764,7 @@ export const changePassword = asyncHandler(async (req, res) => {
   user.passwordHash = await User.hashPassword(newPassword);
   user.refreshTokenHashes = [];
   user.tokenVersion += 1;
+  user.trustedDevices = [];
   await user.save();
 
   clearRefreshCookie(res);

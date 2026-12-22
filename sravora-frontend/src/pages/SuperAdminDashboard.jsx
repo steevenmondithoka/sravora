@@ -64,6 +64,7 @@ export default function SuperAdminDashboard() {
   const [auditLogs, setAuditLogs] = useState([]);
   const [settings, setSettings] = useState(null);
   const [newReferrer, setNewReferrer] = useState("");
+  const [emailUsage, setEmailUsage] = useState(null);
 
   const [scannerFile, setScannerFile] = useState(null);
   const [scannerPreviewUrl, setScannerPreviewUrl] = useState("");
@@ -131,6 +132,25 @@ export default function SuperAdminDashboard() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Emails sent today vs the daily limit: loaded once, then refreshed every minute.
+  useEffect(() => {
+    let active = true;
+    const loadUsage = async () => {
+      try {
+        const res = await apiRequest("/super-admin/email-usage");
+        if (active) setEmailUsage(res.data.usage);
+      } catch {
+        // Silent: the counter is informational only.
+      }
+    };
+    loadUsage();
+    const id = setInterval(loadUsage, 60 * 1000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, []);
 
   const toggleNewAdminPerm = (perm) => {
     setNewAdmin((p) => ({
@@ -242,6 +262,37 @@ export default function SuperAdminDashboard() {
       loadData();
     } catch (err) {
       alert(err.userMessage || "Failed to clear audit logs.");
+    }
+  };
+
+  // Login OTP switch saves immediately (emergency control for the email limit).
+  const handleToggleLoginOtp = async () => {
+    const otpCurrentlyOn =
+      (emailUsage?.loginOtpEnabled ?? settings?.loginOtpEnabled) !== false;
+    const turnOn = !otpCurrentlyOn;
+    const ok = window.confirm(
+      turnOn
+        ? "Turn login OTP verification back ON for students and mentors?"
+        : "Turn login OTP verification OFF? Students and mentors will sign in with email and password only. Admins and Super Admins will still need an OTP.",
+    );
+    if (!ok) return;
+    try {
+      const res = await apiRequest("/super-admin/settings", {
+        method: "PUT",
+        body: { loginOtpEnabled: turnOn },
+      });
+      const nowOn = res?.data?.settings?.loginOtpEnabled ?? turnOn;
+      setSettings((prev) => ({ ...(prev || {}), loginOtpEnabled: nowOn }));
+      setEmailUsage((prev) =>
+        prev ? { ...prev, loginOtpEnabled: nowOn } : prev,
+      );
+      flash(
+        turnOn
+          ? "Login OTP is now ON."
+          : "Login OTP is now OFF for students and mentors.",
+      );
+    } catch (err) {
+      alert(err.userMessage || "Could not update the login OTP setting.");
     }
   };
 
@@ -425,6 +476,105 @@ export default function SuperAdminDashboard() {
           <span>{error}</span>
         </div>
       )}
+
+      {emailUsage &&
+        (() => {
+          const { sent, limit, percent, level, remaining } = emailUsage;
+          const otpOn = emailUsage.loginOtpEnabled !== false;
+          const tones = {
+            ok: {
+              box: "border-white/10 bg-[#0A0F1C]",
+              bar: "bg-cyan",
+              text: "text-cyan",
+            },
+            warning: {
+              box: "border-amber-400/40 bg-amber-400/10",
+              bar: "bg-amber-400",
+              text: "text-amber-300",
+            },
+            critical: {
+              box: "border-orange-500/50 bg-orange-500/10",
+              bar: "bg-orange-500",
+              text: "text-orange-300",
+            },
+            limit_reached: {
+              box: "border-red-500/50 bg-red-500/10",
+              bar: "bg-red-500",
+              text: "text-red-300",
+            },
+          };
+          const tone = tones[level] || tones.ok;
+          const messages = {
+            ok: "Email usage is normal. The count resets every day.",
+            warning: `Getting close to the daily email limit (${remaining} left). If it keeps rising, consider turning OFF Login OTP for students and mentors.`,
+            critical: `Almost out of emails today (only ${remaining} left). Turn OFF Login OTP now so students and mentors can still sign in.`,
+            limit_reached:
+              "Daily email limit reached. New emails, including login OTPs, may not be delivered until it resets. Turn OFF Login OTP so students and mentors can still sign in.",
+          };
+          return (
+            <div className={`mb-6 rounded-2xl border px-5 py-4 ${tone.box}`}>
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-white/55">
+                    Emails sent today
+                  </p>
+                  <p className={`mt-1 text-2xl font-extrabold ${tone.text}`}>
+                    {sent}{" "}
+                    <span className="text-base font-semibold text-white/55">
+                      / {limit}
+                    </span>
+                  </p>
+                </div>
+                <p className="text-xs text-white/50">
+                  Counted by this website (day: {emailUsage.day},{" "}
+                  {emailUsage.timezone}). Your email provider&rsquo;s own count
+                  may differ slightly.
+                </p>
+              </div>
+
+              <div
+                className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={limit}
+                aria-valuenow={sent}
+                aria-label="Emails sent today"
+              >
+                <div
+                  className={`h-full rounded-full transition-all ${tone.bar}`}
+                  style={{ width: `${percent}%` }}
+                />
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <p
+                  className={`flex min-w-0 items-start gap-2 text-sm ${
+                    level === "ok" ? "text-white/65" : tone.text
+                  }`}
+                >
+                  {level !== "ok" && (
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  )}
+                  <span>{messages[level] || messages.ok}</span>
+                </p>
+                {level !== "ok" &&
+                  (otpOn ? (
+                    <button
+                      type="button"
+                      onClick={handleToggleLoginOtp}
+                      className="shrink-0 rounded-lg bg-electric px-3.5 py-2 text-xs font-semibold text-white"
+                    >
+                      Turn OFF Login OTP
+                    </button>
+                  ) : (
+                    <span className="shrink-0 rounded-lg border border-amber-400/40 px-3 py-1.5 text-xs font-semibold text-amber-300">
+                      Login OTP is OFF for students and mentors
+                    </span>
+                  ))}
+              </div>
+            </div>
+          );
+        })()}
 
       {loading ? (
         <div className="flex items-center gap-3 py-16 text-sm text-white/65">
@@ -1065,6 +1215,53 @@ export default function SuperAdminDashboard() {
                     </button>
                   )}
                 </div>
+              </div>
+
+              {/* Login OTP switch */}
+              <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0A0F1C] p-6 lg:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-bold text-white">
+                      Login OTP verification
+                    </h2>
+                    <p className="mt-1 text-xs text-white/60">
+                      Use this if the daily email limit (Brevo free plan: 300
+                      emails/day) is almost used up. When OFF, students and
+                      mentors sign in with email and password only. Admins and
+                      Super Admins always need an OTP. Changes apply
+                      immediately.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.loginOtpEnabled !== false}
+                    aria-label="Login OTP verification"
+                    onClick={handleToggleLoginOtp}
+                    className={`relative h-7 w-14 shrink-0 rounded-full transition ${
+                      settings.loginOtpEnabled !== false
+                        ? "bg-cyan"
+                        : "bg-white/20"
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${
+                        settings.loginOtpEnabled !== false ? "left-8" : "left-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+                <p
+                  className={`text-xs font-semibold ${
+                    settings.loginOtpEnabled !== false
+                      ? "text-cyan"
+                      : "text-amber-300"
+                  }`}
+                >
+                  {settings.loginOtpEnabled !== false
+                    ? "ON: everyone gets an emailed OTP (students and mentors can tick “Remember this device” to skip it for 30 days)."
+                    : "OFF: students and mentors sign in without an OTP. Turn this back ON when the email limit resets."}
+                </p>
               </div>
 
               {/* Referrers (names in the registration form's "Referred By" dropdown) */}

@@ -15,7 +15,7 @@ export function signAccessToken(user) {
       tv: user.tokenVersion,
     },
     env.jwt.accessSecret,
-    { expiresIn: env.jwt.accessExpiresIn }
+    { expiresIn: env.jwt.accessExpiresIn },
   );
 }
 
@@ -30,7 +30,7 @@ export function signRefreshToken(user) {
       jti: crypto.randomUUID(),
     },
     env.jwt.refreshSecret,
-    { expiresIn: env.jwt.refreshExpiresIn }
+    { expiresIn: env.jwt.refreshExpiresIn },
   );
 }
 
@@ -71,4 +71,29 @@ export function clearRefreshCookie(res) {
     sameSite: env.isProd ? "none" : "lax",
     path: "/api/auth",
   });
+}
+
+// "Remember this device": a random token kept in an httpOnly cookie. Only its
+// hash is stored on the user, so a stolen database cannot be used to skip OTP.
+export const TRUSTED_DEVICE_COOKIE_NAME = "sravora_td";
+export const TRUSTED_DEVICE_DAYS = 30;
+
+function trustedDeviceCookieBase() {
+  return {
+    httpOnly: true,
+    secure: env.isProd,
+    sameSite: env.isProd ? "none" : "lax",
+    path: "/api/auth",
+  };
+}
+
+export function setTrustedDeviceCookie(res, token) {
+  res.cookie(TRUSTED_DEVICE_COOKIE_NAME, token, {
+    ...trustedDeviceCookieBase(),
+    maxAge: TRUSTED_DEVICE_DAYS * 24 * 60 * 60 * 1000,
+  });
+}
+
+export function clearTrustedDeviceCookie(res) {
+  res.clearCookie(TRUSTED_DEVICE_COOKIE_NAME, trustedDeviceCookieBase());
 }

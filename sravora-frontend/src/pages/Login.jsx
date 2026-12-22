@@ -1205,6 +1205,7 @@ export default function Login() {
   const [otpEmail, setOtpEmail] = useState("");
   const [challengeToken, setChallengeToken] = useState("");
   const [otp, setOtp] = useState("");
+  const [rememberDevice, setRememberDevice] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resending, setResending] = useState(false);
 
@@ -1309,6 +1310,7 @@ export default function Login() {
         otpEmail,
         challengeToken,
         cleanedOtp,
+        rememberDevice,
       );
       celebrateAndGo(loggedInUser);
     } catch (err) {
@@ -1543,6 +1545,24 @@ export default function Login() {
                     <OtpBoxes value={otp} onChange={setOtp} />
                   </div>
                 </div>
+
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm text-white/85">
+                  <input
+                    type="checkbox"
+                    checked={rememberDevice}
+                    onChange={(e) => setRememberDevice(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-electric"
+                  />
+                  <span>
+                    <span className="font-semibold text-white">
+                      Remember this device for 30 days
+                    </span>
+                    <span className="mt-0.5 block text-xs text-white/55">
+                      You won&rsquo;t need an OTP on this device. Don&rsquo;t
+                      use this on shared or public computers.
+                    </span>
+                  </span>
+                </label>
 
                 {errorBox}
 

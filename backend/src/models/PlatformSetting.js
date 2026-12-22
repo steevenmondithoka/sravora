@@ -75,6 +75,12 @@ const platformSettingSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // false = students & mentors sign in without the emailed OTP
+    // (admins and super admins always keep OTP).
+    loginOtpEnabled: {
+      type: Boolean,
+      default: true,
+    },
     referrers: {
       type: [{ type: String, trim: true, maxlength: 60 }],
       default: () => [...DEFAULT_REFERRERS],
